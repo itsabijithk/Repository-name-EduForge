@@ -688,6 +688,173 @@
     },
   };
 
+  const pingSpaceApi = {
+    async searchUsers(query) {
+      const q = String(query || '').trim();
+      if (q.length < 1) return { users: [] };
+      if (!cfg().USE_MOCK_AI) {
+        return pingSpaceFetch(`${cfg().ENDPOINTS.pingSpace.users}?search=${encodeURIComponent(q)}`, { method: 'GET' });
+      }
+      return mockCall((data, clone) => {
+        const lower = q.toLowerCase();
+        const matches = data.pingSpaceDirectory.filter(
+          (u) => u.name.toLowerCase().includes(lower) || u.email.toLowerCase().includes(lower)
+        );
+        return { users: clone(matches) };
+      });
+    },
+
+    async listAllDirectory() {
+      if (!cfg().USE_MOCK_AI) {
+        return pingSpaceFetch(`${cfg().ENDPOINTS.pingSpace.users}?search=`, { method: 'GET' });
+      }
+      return mockCall((data, clone) => ({
+        users: session().demoState === 'empty' ? [] : clone(data.pingSpaceDirectory),
+      }));
+    },
+
+    async listConversations() {
+      if (!cfg().USE_MOCK_AI) {
+        return pingSpaceFetch(cfg().ENDPOINTS.pingSpace.conversations, { method: 'GET' });
+      }
+      return mockCall((data, clone) => ({
+        conversations: session().demoState === 'empty' ? [] : clone(data.pingSpaceConversations),
+      }));
+    },
+
+    async createConversation(payload) {
+      if (!cfg().USE_MOCK_AI) {
+        return pingSpaceFetch(cfg().ENDPOINTS.pingSpace.conversations, {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+      }
+      return mockCall((data, clone) => {
+        if (payload.participantId) {
+          const person = data.pingSpaceDirectory.find((u) => u._id === payload.participantId);
+          if (!person) throw new ApiError('Member not found.', 404);
+          let conv = data.pingSpaceConversations.find(
+            (c) => !c.isGroup && c.participants.some((p) => p._id === person._id)
+          );
+          if (!conv) {
+            conv = {
+              _id: `ps_conv_${Date.now()}`,
+              isGroup: false,
+              name: null,
+              participants: [{ _id: person._id, name: person.name, email: person.email }],
+              lastMessage: null,
+              updatedAt: new Date().toISOString(),
+            };
+            data.pingSpaceConversations.unshift(conv);
+            data.pingSpaceMessages[conv._id] = [];
+          }
+          return { conversation: clone(conv) };
+        }
+
+        const name = String(payload.name || '').trim();
+        const ids = Array.isArray(payload.participantIds) ? payload.participantIds : [];
+        if (name.length < 2 || name.length > 60) {
+          throw new ApiError('Group name must be 2 to 60 characters.', 400);
+        }
+        if (ids.length < 1) {
+          throw new ApiError('Select or invite at least one member to create a group.', 400);
+        }
+        const members = data.pingSpaceDirectory
+          .filter((u) => ids.includes(u._id))
+          .map((u) => ({ _id: u._id, name: u.name, email: u.email }));
+
+        const conv = {
+          _id: `ps_conv_${Date.now()}`,
+          isGroup: true,
+          name,
+          participants: members,
+          lastMessage: null,
+          updatedAt: new Date().toISOString(),
+        };
+        data.pingSpaceConversations.unshift(conv);
+        data.pingSpaceMessages[conv._id] = [];
+        return { conversation: clone(conv) };
+      });
+    },
+
+    async addMemberToDirectoryAndInvite({ name, email, conversationId = null }) {
+      const cleanName = String(name || '').trim();
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      if (!cleanName || !cleanEmail || !cleanEmail.includes('@')) {
+        throw new ApiError('Valid member name and email are required.', 422);
+      }
+      return mockCall((data, clone) => {
+        let person = data.pingSpaceDirectory.find((u) => u.email.toLowerCase() === cleanEmail);
+        if (!person) {
+          person = {
+            _id: `ps_u_${Date.now()}`,
+            name: cleanName,
+            email: cleanEmail,
+            role: 'Invited Member',
+            online: true,
+          };
+          data.pingSpaceDirectory.unshift(person);
+        }
+        if (conversationId) {
+          const conv = data.pingSpaceConversations.find((c) => c._id === conversationId);
+          if (conv && !conv.participants.some((p) => p._id === person._id)) {
+            conv.participants.push({ _id: person._id, name: person.name, email: person.email });
+            conv.isGroup = true;
+            if (!conv.name) conv.name = `Study Group with ${person.name}`;
+            const sysMsg = {
+              _id: `ps_m_${Date.now()}`,
+              sender: { _id: 'system', name: 'PingSpace' },
+              text: `${person.name} (${person.email}) was added to the conversation.`,
+              createdAt: new Date().toISOString(),
+            };
+            if (!data.pingSpaceMessages[conv._id]) data.pingSpaceMessages[conv._id] = [];
+            data.pingSpaceMessages[conv._id].push(sysMsg);
+            conv.lastMessage = sysMsg;
+            conv.updatedAt = sysMsg.createdAt;
+          }
+        }
+        return { user: clone(person) };
+      });
+    },
+
+    async getMessages(conversationId) {
+      if (!cfg().USE_MOCK_AI) {
+        return pingSpaceFetch(cfg().ENDPOINTS.pingSpace.conversationMessages(conversationId), { method: 'GET' });
+      }
+      return mockCall((data, clone) => ({
+        messages: session().demoState === 'empty' ? [] : clone(data.pingSpaceMessages[conversationId] || []),
+      }));
+    },
+
+    async sendMessage({ conversationId, text }) {
+      const clean = String(text || '').trim();
+      if (!clean) throw new ApiError('Message cannot be empty.', 422);
+      if (!cfg().USE_MOCK_AI) {
+        return pingSpaceFetch(cfg().ENDPOINTS.pingSpace.messages, {
+          method: 'POST',
+          body: JSON.stringify({ conversationId, text: clean }),
+        });
+      }
+      return mockCall((data, clone) => {
+        const conv = data.pingSpaceConversations.find((c) => c._id === conversationId);
+        if (!conv) throw new ApiError('Conversation not found.', 404);
+        const me = session().user || data.user;
+        const msg = {
+          _id: `ps_m_${Date.now()}`,
+          sender: { _id: me.id, name: me.fullName },
+          text: clean,
+          createdAt: new Date().toISOString(),
+        };
+        if (!data.pingSpaceMessages[conversationId]) data.pingSpaceMessages[conversationId] = [];
+        data.pingSpaceMessages[conversationId].push(msg);
+        conv.lastMessage = msg;
+        conv.updatedAt = msg.createdAt;
+        data.pingSpaceConversations = [conv, ...data.pingSpaceConversations.filter((c) => c._id !== conversationId)];
+        return { message: clone(msg), conversation: clone(conv) };
+      });
+    },
+  };
+
   global.EduForgeApi = {
     ApiError,
     health: healthApi,
@@ -700,5 +867,6 @@
     analytics: analyticsApi,
     settings: settingsApi,
     ai: aiApi,
+    pingSpace: pingSpaceApi,
   };
 })(window);

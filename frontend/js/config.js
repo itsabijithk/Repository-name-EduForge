@@ -42,6 +42,12 @@
         conversations: '/api/ai/conversations',
         messages: (conversationId) => `/api/ai/conversations/${conversationId}/messages`,
       },
+      pingSpace: {
+        users: '/api/users',
+        conversations: '/api/conversations',
+        messages: '/api/messages',
+        conversationMessages: (conversationId) => `/api/messages/${conversationId}`,
+      },
     },
   };
 

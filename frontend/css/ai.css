@@ -362,3 +362,114 @@
     display: inline-flex;
   }
 }
+
+/* PingSpace Mode Switcher & Member Invite Styles */
+.ps-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.ps-mode-tab {
+  padding: 0.5rem 0.6rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-default);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.ps-mode-tab.active {
+  background: linear-gradient(135deg, rgba(57, 215, 242, 0.16), rgba(91, 140, 255, 0.18));
+  border-color: rgba(57, 215, 242, 0.45);
+  color: var(--text-primary);
+}
+
+.ps-search-wrap {
+  padding: 0.55rem 0.75rem 0;
+}
+
+.ps-avatar-badge {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: rgba(57, 215, 242, 0.16);
+  color: var(--ef-cyan);
+  flex-shrink: 0;
+  position: relative;
+}
+
+.ps-online-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ef-emerald);
+  border: 2px solid var(--bg-surface-elevated);
+}
+
+.ps-modal-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ps-modal-tab {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-input);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.ps-modal-tab.active {
+  background: rgba(91, 140, 255, 0.2);
+  border-color: var(--ef-indigo);
+  color: var(--text-primary);
+}
+
+.ps-user-results {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 210px;
+  overflow-y: auto;
+  margin: 8px 0 12px;
+}
+
+.ps-user-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  background: var(--bg-input);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ps-user-row:hover {
+  border-color: var(--ef-cyan);
+}
+
+.ps-user-row.selected {
+  border-color: var(--ef-emerald);
+  background: rgba(69, 214, 160, 0.1);
+}

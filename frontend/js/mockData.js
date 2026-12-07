@@ -374,6 +374,74 @@
         },
       ],
     },
+
+    pingSpaceDirectory: [
+      { _id: 'ps_u1', name: 'Abijith K', email: 'abijith@eduforge.edu', role: 'Backend & FastAPI Lead', online: true },
+      { _id: 'ps_u2', name: 'Priya Nair', email: 'priya.nair@eduforge.edu', role: 'Database & Supabase', online: true },
+      { _id: 'ps_u3', name: 'Rohan Mehta', email: 'rohan.mehta@eduforge.edu', role: 'AI & Algorithms', online: false },
+      { _id: 'ps_u4', name: 'Ananya Sen', email: 'ananya.sen@eduforge.edu', role: 'UI/UX & Testing', online: true },
+      { _id: 'ps_u5', name: 'Vikram Rao', email: 'vikram.rao@eduforge.edu', role: 'DBMS Study Partner', online: false },
+    ],
+
+    pingSpaceConversations: [
+      {
+        _id: 'ps_conv_1',
+        isGroup: true,
+        name: 'EduForge Project Team',
+        participants: [
+          { _id: 'ps_u1', name: 'Abijith K', email: 'abijith@eduforge.edu' },
+          { _id: 'ps_u2', name: 'Priya Nair', email: 'priya.nair@eduforge.edu' },
+          { _id: 'ps_u4', name: 'Ananya Sen', email: 'ananya.sen@eduforge.edu' },
+        ],
+        lastMessage: {
+          _id: 'ps_m_2',
+          text: 'Backend health route is ready—let us connect the frontend API layer next!',
+          createdAt: '2026-12-07T14:15:00.000Z',
+          sender: { _id: 'ps_u1', name: 'Abijith K' },
+        },
+        updatedAt: '2026-12-07T14:15:00.000Z',
+      },
+      {
+        _id: 'ps_conv_2',
+        isGroup: false,
+        name: null,
+        participants: [
+          { _id: 'ps_u2', name: 'Priya Nair', email: 'priya.nair@eduforge.edu' },
+        ],
+        lastMessage: {
+          _id: 'ps_m_3',
+          text: 'Did you finish the B-Tree indexing notes for CS304?',
+          createdAt: '2026-12-07T11:40:00.000Z',
+          sender: { _id: 'ps_u2', name: 'Priya Nair' },
+        },
+        updatedAt: '2026-12-07T11:40:00.000Z',
+      },
+    ],
+
+    pingSpaceMessages: {
+      ps_conv_1: [
+        {
+          _id: 'ps_m_1',
+          sender: { _id: 'ps_u2', name: 'Priya Nair' },
+          text: 'Hey team, I drafted the Supabase schema tables for subjects and assignments.',
+          createdAt: '2026-12-07T14:10:00.000Z',
+        },
+        {
+          _id: 'ps_m_2',
+          sender: { _id: 'ps_u1', name: 'Abijith K' },
+          text: 'Backend health route is ready—let us connect the frontend API layer next!',
+          createdAt: '2026-12-07T14:15:00.000Z',
+        },
+      ],
+      ps_conv_2: [
+        {
+          _id: 'ps_m_3',
+          sender: { _id: 'ps_u2', name: 'Priya Nair' },
+          text: 'Did you finish the B-Tree indexing notes for CS304?',
+          createdAt: '2026-12-07T11:40:00.000Z',
+        },
+      ],
+    },
   };
 
   const SUBJECT_CATALOG = [
