@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="EduForge Logo">
+  <defs>
+    <linearGradient id="ef-grad-main" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="55%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#A855F7"/>
+    </linearGradient>
+    <linearGradient id="ef-grad-glow" x1="16" y1="20" x2="48" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#818CF8" stop-opacity="0.95"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="#0F172A" stroke="url(#ef-grad-main)" stroke-width="2.5"/>
+  <!-- Graduation cap / forge spark top -->
+  <path d="M32 13L50 21.5L32 30L14 21.5L32 13Z" fill="url(#ef-grad-main)"/>
+  <path d="M46 24V33.5" stroke="#38BDF8" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="46" cy="35.5" r="2.2" fill="#38BDF8"/>
+  <!-- Open book pages -->
+  <path d="M16 32.5C21.5 31.2 27.5 32.4 32 35.5C36.5 32.4 42.5 31.2 48 32.5V47.5C42.5 46 36.5 47.2 32 50C27.5 47.2 21.5 46 16 47.5V32.5Z" fill="#1E293B" stroke="url(#ef-grad-glow)" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M32 35.5V50" stroke="url(#ef-grad-glow)" stroke-width="2" stroke-linecap="round"/>
+</svg>
