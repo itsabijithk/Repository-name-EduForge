@@ -1,0 +1,68 @@
+name: Backend checks
+
+on:
+  push:
+    paths:
+      - "backend/**"
+      - "pytest.ini"
+      - ".github/workflows/backend.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - "pytest.ini"
+      - ".github/workflows/backend.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: eduforge_test
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d eduforge_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      EDUFORGE_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/eduforge_test
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install backend dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Check dependency consistency
+        run: python -m pip check
+      - name: Run backend tests
+        run: python -m pytest -q -p no:cacheprovider
+      - name: Build backend image
+        run: docker build --tag eduforge-backend:ci .
+      - name: Smoke test backend image
+        run: |
+          docker run --detach --name eduforge-backend-ci --publish 8000:8000 eduforge-backend:ci
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent http://127.0.0.1:8000/health; then
+              docker rm --force eduforge-backend-ci
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs eduforge-backend-ci
+          docker rm --force eduforge-backend-ci
+          exit 1

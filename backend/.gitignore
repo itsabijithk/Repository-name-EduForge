@@ -1,0 +1,10 @@
+# Backend-only secrets and generated files (this folder is its own Git repository).
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.pg_validation/
