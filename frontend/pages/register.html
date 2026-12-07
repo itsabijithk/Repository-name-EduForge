@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create Account — EduForge</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/main.css" />
+</head>
+<body>
+  <div class="auth-page">
+    <aside class="auth-showcase">
+      <div>
+        <a href="../index.html" class="brand-link">
+          <img src="../assets/logo.svg" alt="EduForge" class="brand-logo" />
+          <div class="brand-text">
+            <span class="brand-name">EduForge</span>
+            <span class="brand-tagline">Learn. Organize. Grow.</span>
+          </div>
+        </a>
+        <h2 style="font-size:2rem;font-weight:800;line-height:1.2;margin-top:2.5rem;max-width:420px;">
+          Build consistent study habits from day one.
+        </h2>
+        <p class="text-muted mt-2" style="max-width:420px;">
+          Choose your semester courses during registration so your dashboard, notes, and PingSpace AI start tailored to you.
+        </p>
+      </div>
+      <div class="card">
+        <div class="text-xs text-muted mb-1">API Integration Status</div>
+        <div class="flex items-center justify-between">
+          <span class="text-sm" style="font-weight:600;">Student Onboarding Route</span>
+          <span class="badge badge-indigo">POST /auth/register</span>
+        </div>
+      </div>
+    </aside>
+
+    <main class="auth-form-panel">
+      <div class="auth-card" style="max-width:520px;">
+        <div class="flex items-center justify-between mb-3">
+          <a href="../index.html" class="text-sm text-muted">&larr; Back to Home</a>
+          <span class="badge badge-neutral">Session Ready</span>
+        </div>
+        <h1 style="font-size:1.55rem;font-weight:800;">Create Student Account</h1>
+        <p class="text-sm text-muted mt-1 mb-4">Set up your EduForge profile and pick the subjects you're studying.</p>
+
+        <div id="auth-alert" class="alert-banner error hidden" role="alert"></div>
+
+        <form id="register-form" novalidate>
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label" for="reg-name">Full Name *</label>
+              <input type="text" id="reg-name" class="form-control" placeholder="e.g. Priya Nair" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="reg-email">Student Email *</label>
+              <input type="email" id="reg-email" class="form-control" placeholder="priya.nair@university.edu" required />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label" for="reg-program">Program / Major</label>
+              <input type="text" id="reg-program" class="form-control" value="B.Tech Computer Science" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="reg-semester">Semester</label>
+              <select id="reg-semester" class="form-control">
+                <option value="Semester 1">Semester 1</option>
+                <option value="Semester 3">Semester 3</option>
+                <option value="Semester 5" selected>Semester 5</option>
+                <option value="Semester 7">Semester 7</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <div class="flex justify-between items-center">
+              <label class="form-label">Select Your Subjects *</label>
+              <span class="text-xs text-muted" id="reg-subject-count">0 selected</span>
+            </div>
+            <div id="reg-subject-picker" class="subject-picker-grid"></div>
+            <div class="flex gap-2 mt-1">
+              <input type="text" id="reg-custom-subject" class="form-control" style="min-height:36px;padding:0.4rem 0.7rem;font-size:0.82rem;" placeholder="Add custom subject (e.g. CS405 Compiler Design)" />
+              <button type="button" id="reg-add-subject-btn" class="btn btn-secondary btn-sm">Add</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="reg-password">Password *</label>
+            <input type="password" id="reg-password" class="form-control" placeholder="Minimum 6 characters" required />
+          </div>
+
+          <button type="submit" id="register-submit-btn" class="btn btn-primary" style="width:100%;">
+            Create Account
+          </button>
+        </form>
+
+        <p class="text-sm text-muted mt-4" style="text-align:center;">
+          Already have an account? <a href="login.html" style="color:var(--ef-cyan);font-weight:600;">Sign in</a>
+        </p>
+      </div>
+    </main>
+  </div>
+
+  <script src="../js/config.js"></script>
+  <script src="../js/mockData.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/components.js"></script>
+  <script src="../js/pages/auth.js"></script>
+</body>
+</html>

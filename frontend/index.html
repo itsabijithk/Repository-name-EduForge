@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EduForge — AI-Powered Academic &amp; Skill Management Platform</title>
+  <link rel="stylesheet" href="css/variables.css" />
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/landing.css" />
+</head>
+<body>
+  <header class="landing-nav">
+    <div class="landing-container landing-nav-inner">
+      <a href="index.html" class="brand-link">
+        <img src="assets/logo.svg" alt="EduForge Logo" class="brand-logo" />
+        <div class="brand-text">
+          <span class="brand-name">EduForge</span>
+          <span class="brand-tagline">Learn. Organize. Grow.</span>
+        </div>
+      </a>
+
+      <nav class="landing-links" aria-label="Landing navigation">
+        <a href="#modules">Modules</a>
+        <a href="#architecture">Architecture</a>
+        <a href="pages/dashboard.html">Dashboard Demo</a>
+        <a href="pages/ai-study-room.html">AI Study Room</a>
+      </nav>
+
+      <div class="landing-nav-cta">
+        <a href="pages/login.html" class="btn btn-ghost btn-sm">Sign In</a>
+        <a href="pages/register.html" class="btn btn-primary btn-sm">Get Started</a>
+      </div>
+
+      <button type="button" class="landing-mobile-toggle" id="landing-menu-btn" aria-label="Toggle menu" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="landing-mobile-drawer" id="landing-mobile-drawer">
+      <a href="#modules" class="btn btn-ghost" style="justify-content:flex-start;">Core Modules</a>
+      <a href="#architecture" class="btn btn-ghost" style="justify-content:flex-start;">System Architecture</a>
+      <a href="pages/dashboard.html" class="btn btn-ghost" style="justify-content:flex-start;">Live Dashboard Demo</a>
+      <div class="flex gap-2 mt-1">
+        <a href="pages/login.html" class="btn btn-secondary" style="flex:1;">Sign In</a>
+        <a href="pages/register.html" class="btn btn-primary" style="flex:1;">Register</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="landing-container hero-grid">
+        <div>
+          <span class="hero-eyebrow">
+            <span class="status-dot mock"></span>
+            EduForge Frontend Workspace • FastAPI Ready
+          </span>
+          <h1 class="hero-title">
+            Manage Academics, <span class="gradient-text">Skills &amp; Study Flow</span> in One Place.
+          </h1>
+          <p class="hero-desc">
+            Stop juggling scattered folders, to-do lists, and study notes. EduForge unifies your subjects,
+            assignment deadlines, revision notes, technical skill goals, and upcoming AI study assistance into one clean student platform.
+          </p>
+          <div class="hero-actions">
+            <a href="pages/dashboard.html" class="btn btn-primary">Explore Student Dashboard</a>
+            <a href="pages/register.html" class="btn btn-secondary">Create Student Account</a>
+            <a href="pages/login.html" class="btn btn-ghost">Sign In</a>
+          </div>
+          <div class="hero-metrics">
+            <div>
+              <div class="stat-value" style="font-size:1.5rem;">9 Pages</div>
+              <div class="text-xs text-muted">Complete student workflow</div>
+            </div>
+            <div>
+              <div class="stat-value" style="font-size:1.5rem;">1 Layer</div>
+              <div class="text-xs text-muted">Centralized FastAPI service</div>
+            </div>
+            <div>
+              <div class="stat-value" style="font-size:1.5rem;">100%</div>
+              <div class="text-xs text-muted">Responsive desktop to mobile</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-preview-card" aria-label="EduForge Dashboard Preview">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <div class="text-xs text-muted">Student Workspace Preview</div>
+              <div class="card-title">Aarav Sharma • Semester 5</div>
+            </div>
+            <span class="badge badge-emerald">14-Day Streak</span>
+          </div>
+
+          <div class="grid-2 mb-3">
+            <div class="card" style="padding:0.9rem;">
+              <div class="text-xs text-muted">Pending Deadlines</div>
+              <div class="stat-value" style="font-size:1.45rem;">5 Tasks</div>
+              <span class="badge badge-amber">2 High Priority</span>
+            </div>
+            <div class="card" style="padding:0.9rem;">
+              <div class="text-xs text-muted">Skill Goal Pace</div>
+              <div class="stat-value" style="font-size:1.45rem;">68%</div>
+              <span class="badge badge-cyan">5 Active Skills</span>
+            </div>
+          </div>
+
+          <div class="card" style="padding:0.95rem;">
+            <div class="flex justify-between items-center mb-1">
+              <span class="text-sm" style="font-weight:600;">CS301 • Data Structures &amp; Algorithms</span>
+              <span class="text-xs text-muted">78%</span>
+            </div>
+            <div class="progress-track mb-3"><div class="progress-fill" style="width:78%;"></div></div>
+
+            <div class="flex justify-between items-center mb-1">
+              <span class="text-sm" style="font-weight:600;">CS304 • Database Management Systems</span>
+              <span class="text-xs text-muted">65%</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill emerald" style="width:65%;"></div></div>
+          </div>
+
+          <div class="flex justify-between items-center mt-3 text-xs text-muted">
+            <span>AI Study Room: Powered by PingSpace AI</span>
+            <a href="pages/dashboard.html" style="color:var(--ef-cyan);font-weight:600;">Open Demo &rarr;</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="modules" class="section-block">
+      <div class="landing-container">
+        <div class="section-header">
+          <span class="badge badge-indigo">Core Platform Modules</span>
+          <h2 class="section-title">Everything a student needs for daily execution</h2>
+          <p class="text-muted">Built cleanly around modular pages, reusable UI states, and an isolated API client ready for FastAPI + Supabase.</p>
+        </div>
+
+        <div class="grid-3">
+          <a href="pages/dashboard.html" class="card card-interactive">
+            <span class="badge badge-cyan mb-3">01 • Overview</span>
+            <h3 class="card-title mb-1">Student Dashboard</h3>
+            <p class="text-sm text-muted">Live KPI summary, upcoming deadlines, subject snapshots, and quick actions in one view.</p>
+          </a>
+          <a href="pages/subjects.html" class="card card-interactive">
+            <span class="badge badge-indigo mb-3">02 • Academics</span>
+            <h3 class="card-title mb-1">Subjects &amp; Courses</h3>
+            <p class="text-sm text-muted">Organize semester courses, credits, instructors, class schedules, and syllabus progress.</p>
+          </a>
+          <a href="pages/assignments.html" class="card card-interactive">
+            <span class="badge badge-amber mb-3">03 • Deadlines</span>
+            <h3 class="card-title mb-1">Assignments Tracker</h3>
+            <p class="text-sm text-muted">Filter tasks by status and priority, mark assignments completed, and catch overdue items early.</p>
+          </a>
+          <a href="pages/notes.html" class="card card-interactive">
+            <span class="badge badge-emerald mb-3">04 • Knowledge</span>
+            <h3 class="card-title mb-1">Study Notes</h3>
+            <p class="text-sm text-muted">Create, search, tag, and review subject-linked study notes with instant reading modal.</p>
+          </a>
+          <a href="pages/ai-study-room.html" class="card card-interactive">
+            <span class="badge badge-rose mb-3">05 • PingSpace AI</span>
+            <h3 class="card-title mb-1">AI Study Room</h3>
+            <p class="text-sm text-muted">Integrated PingSpace AI assistant for topic explanations, study plans, and note summaries.</p>
+          </a>
+          <a href="pages/skills.html" class="card card-interactive">
+            <span class="badge badge-cyan mb-3">06 • Growth</span>
+            <h3 class="card-title mb-1">Skill Tracker &amp; Analytics</h3>
+            <p class="text-sm text-muted">Log practice hours, check off learning milestones, and inspect weekly study analytics charts.</p>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture" class="section-block">
+      <div class="landing-container">
+        <div class="section-header">
+          <span class="badge badge-cyan">Clean Separation of Concerns</span>
+          <h2 class="section-title">Decoupled Frontend Ready for FastAPI + Supabase</h2>
+          <p class="text-muted">Every page calls the centralized <code class="mono">EduForgeApi</code> service in <code class="mono">js/api.js</code>—no permanent local storage and zero backend coupling.</p>
+        </div>
+
+        <div class="arch-flow">
+          <div class="arch-node">
+            <div class="text-xs text-muted mb-1">Layer 1</div>
+            <h3 class="card-title mb-1">Responsive UI Pages</h3>
+            <p class="text-sm text-muted">Semantic HTML5, CSS Grid/Flexbox, and reusable loading, empty, success, and error components.</p>
+          </div>
+          <div class="arch-node">
+            <div class="text-xs text-muted mb-1">Layer 2</div>
+            <h3 class="card-title mb-1">Centralized API Service</h3>
+            <p class="text-sm text-muted">Single <code class="mono">js/api.js</code> interface supporting mock mode today and live <code class="mono">fetch()</code> tomorrow.</p>
+          </div>
+          <div class="arch-node">
+            <div class="text-xs text-muted mb-1">Layer 3</div>
+            <h3 class="card-title mb-1">FastAPI Backend</h3>
+            <p class="text-sm text-muted">Switch <code class="mono">USE_MOCK = false</code> in <code class="mono">js/config.js</code> or Settings to connect to <code class="mono">/health</code> and REST routes.</p>
+          </div>
+          <div class="arch-node">
+            <div class="text-xs text-muted mb-1">Layer 4</div>
+            <h3 class="card-title mb-1">PingSpace AI Chatbot</h3>
+            <p class="text-sm text-muted">Connected inside the AI Study Room via <code class="mono">/api/ai/conversations</code> with mock &amp; live modes.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="landing-footer">
+    <div class="landing-container flex flex-wrap justify-between items-center gap-3">
+      <div>
+        <strong>EduForge</strong> — AI-Powered Academic &amp; Skill Management Platform
+      </div>
+      <div class="flex flex-wrap gap-3">
+        <a href="pages/login.html">Login</a>
+        <a href="pages/register.html">Register</a>
+        <a href="pages/dashboard.html">Dashboard</a>
+        <a href="pages/analytics.html">Analytics</a>
+        <a href="pages/settings.html">Settings</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/pages/landing.js"></script>
+</body>
+</html>
