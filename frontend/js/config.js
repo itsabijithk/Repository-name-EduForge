@@ -11,18 +11,23 @@
 
   const API_CONFIG = {
     BASE_URL: global.EDUFORGE_API_BASE || 'http://127.0.0.1:8000',
+    TRUSTED_API_ORIGINS: Array.isArray(global.EDUFORGE_TRUSTED_API_ORIGINS)
+      ? global.EDUFORGE_TRUSTED_API_ORIGINS.slice()
+      : ['http://127.0.0.1:8000'],
+    SUPABASE_URL: global.EDUFORGE_SUPABASE_URL || '',
+    SUPABASE_PUBLISHABLE_KEY: global.EDUFORGE_SUPABASE_PUBLISHABLE_KEY || '',
     PINGSPACE_BASE_URL: global.EDUFORGE_PINGSPACE_BASE || 'http://127.0.0.1:5000',
-    USE_MOCK: true,
+    USE_MOCK: typeof global.EDUFORGE_USE_MOCK === 'boolean' ? global.EDUFORGE_USE_MOCK : true,
     USE_MOCK_AI: true,
     MOCK_DELAY_MS: 280,
     TIMEOUT_MS: 8000,
     ENDPOINTS: {
       health: '/health',
       auth: {
-        login: '/auth/login',
-        register: '/auth/register',
-        logout: '/auth/logout',
-        me: '/auth/me',
+        login: null,
+        register: null,
+        logout: null,
+        me: null,
       },
       dashboard: {
         summary: '/dashboard/summary',
@@ -32,13 +37,18 @@
       notes: '/notes',
       skills: '/skills',
       analytics: {
-        overview: '/analytics/overview',
+        summary: '/dashboard/summary',
       },
       settings: {
-        profile: '/settings/profile',
-        preferences: '/settings/preferences',
+        profile: '/profiles/me',
+        preferences: null,
       },
       ai: {
+        chat: '/ai/chat',
+        summarize: '/ai/summarize',
+        quiz: '/ai/quiz',
+        studyPlan: '/ai/study-plan',
+        history: '/ai/history',
         conversations: '/api/ai/conversations',
         messages: (conversationId) => `/api/ai/conversations/${conversationId}/messages`,
       },
@@ -46,7 +56,6 @@
   };
 
   const SESSION_STATE = {
-    accessToken: null,
     pingSpaceToken: null,
     demoState: 'normal', // 'normal' | 'loading' | 'empty' | 'error'
     theme: 'dark',
@@ -56,7 +65,6 @@
         global.sessionStorage.setItem(
           SESSION_KEY,
           JSON.stringify({
-            accessToken: this.accessToken,
             pingSpaceToken: this.pingSpaceToken,
             theme: this.theme,
             user: this.user,
@@ -72,7 +80,11 @@
         const raw = global.sessionStorage.getItem(SESSION_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
-        if (parsed.accessToken) this.accessToken = parsed.accessToken;
+        // Remove legacy manually persisted EduForge JWTs; Supabase owns auth storage.
+        if (Object.prototype.hasOwnProperty.call(parsed, 'accessToken')) {
+          delete parsed.accessToken;
+          global.sessionStorage.setItem(SESSION_KEY, JSON.stringify(parsed));
+        }
         if (parsed.pingSpaceToken) this.pingSpaceToken = parsed.pingSpaceToken;
         if (parsed.theme) this.theme = parsed.theme;
         if (parsed.user) this.user = parsed.user;
@@ -82,7 +94,6 @@
       }
     },
     clearSession() {
-      this.accessToken = null;
       this.pingSpaceToken = null;
       this.user = null;
       try {

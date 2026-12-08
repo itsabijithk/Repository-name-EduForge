@@ -24,7 +24,7 @@
     { id: 'subjects', label: 'My Subjects', href: 'subjects.html', icon: 'subjects' },
     { id: 'assignments', label: 'Assignments', href: 'assignments.html', icon: 'assignments' },
     { id: 'notes', label: 'Study Notes', href: 'notes.html', icon: 'notes' },
-    { id: 'ai-study-room', label: 'AI Study Room', href: 'ai-study-room.html', icon: 'ai', pill: 'PingSpace' },
+    { id: 'ai-study-room', label: 'AI Study Room', href: 'ai-study-room.html', icon: 'ai', pill: 'EduForge AI' },
     { id: 'skills', label: 'Skill Tracker', href: 'skills.html', icon: 'skills' },
     { id: 'analytics', label: 'Progress', href: 'analytics.html', icon: 'analytics' },
     { id: 'settings', label: 'Settings', href: 'settings.html', icon: 'settings' },

@@ -4,8 +4,12 @@ from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
+from app import app
 from core.auth import AuthenticatedUser
+from core.database import get_user_db
 from routes.profiles import ProfileUpdate, get_my_profile, update_my_profile
 
 
@@ -77,3 +81,31 @@ def test_missing_profile_returns_not_found():
         asyncio.run(get_my_profile(AuthenticatedUser(uuid4()), FakeSession(None)))
 
     assert error.value.status_code == 404
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"email": "new@example.edu"},
+        {"display_name": "x" * 121},
+        {"avatar_url": "not-a-url"},
+    ],
+)
+def test_profile_update_rejects_unsupported_or_invalid_fields(payload):
+    with pytest.raises(ValidationError):
+        ProfileUpdate.model_validate(payload)
+
+
+async def unused_database_session():
+    yield None
+
+
+@pytest.mark.parametrize("path", ["/profiles/me", "/dashboard/summary"])
+def test_profile_and_dashboard_routes_reject_missing_authentication(path):
+    app.dependency_overrides[get_user_db] = unused_database_session
+    try:
+        with TestClient(app) as client:
+            response = client.get(path)
+        assert response.status_code == 401
+    finally:
+        app.dependency_overrides.pop(get_user_db, None)

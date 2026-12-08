@@ -10,51 +10,31 @@
 
   const priorityMap = { high: 'rose', medium: 'amber', low: 'cyan' };
 
-  function openCreateModal() {
+  function openCreateModal(existing = null) {
+    const live = !window.EDUFORGE_CONFIG.USE_MOCK;
     const subjectOpts = subjects
-      .map((s) => `<option value="${ui.escapeHtml(s.id)}">${ui.escapeHtml(s.code)} — ${ui.escapeHtml(s.name)}</option>`)
+      .map((s) => `<option value="${ui.escapeHtml(s.id)}" ${existing && existing.subjectId === s.id ? 'selected' : ''}>${ui.escapeHtml(s.code || s.name)} — ${ui.escapeHtml(s.name)}</option>`)
       .join('');
-
+    const subjectSelect = `${live ? `<option value="" ${!existing || !existing.subjectId ? 'selected' : ''}>No subject</option>` : ''}${subjectOpts || (!live ? '<option value="sub_1">CS301</option>' : '')}`;
     ui.openModal({
-      title: 'Create Assignment',
+      title: existing ? 'Edit Assignment' : 'Create Assignment',
       bodyHtml: `
         <form id="create-asg-form">
-          <div class="form-group">
-            <label class="form-label" for="asg-title">Assignment Title *</label>
-            <input id="asg-title" class="form-control" placeholder="e.g. REST API Unit Test Suite" required />
+          <div class="form-group"><label class="form-label" for="asg-title">Assignment Title *</label><input id="asg-title" class="form-control" value="${existing ? ui.escapeHtml(existing.title) : ''}" placeholder="e.g. REST API Unit Test Suite" required /></div>
+          <div class="grid-2">
+            <div class="form-group"><label class="form-label" for="asg-subject">Subject</label><select id="asg-subject" class="form-control">${subjectSelect}</select></div>
+            <div class="form-group"><label class="form-label" for="asg-due">Due Date *</label><input id="asg-due" type="date" class="form-control" value="${existing ? ui.escapeHtml(existing.dueDate || '') : '2026-12-18'}" required /></div>
           </div>
           <div class="grid-2">
-            <div class="form-group">
-              <label class="form-label" for="asg-subject">Subject</label>
-              <select id="asg-subject" class="form-control">${subjectOpts || '<option value="sub_1">CS301</option>'}</select>
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="asg-due">Due Date *</label>
-              <input id="asg-due" type="date" class="form-control" value="2026-12-18" required />
-            </div>
+            <div class="form-group"><label class="form-label" for="asg-priority">Priority</label><select id="asg-priority" class="form-control">
+              <option value="high" ${existing && existing.priority === 'high' ? 'selected' : ''}>High</option>
+              <option value="medium" ${!existing || existing.priority === 'medium' ? 'selected' : ''}>Medium</option>
+              <option value="low" ${existing && existing.priority === 'low' ? 'selected' : ''}>Low</option>
+            </select></div>
+            ${!live ? '<div class="form-group"><label class="form-label" for="asg-hours">Estimated Hours</label><input id="asg-hours" type="number" step="0.5" min="0.5" value="2.5" class="form-control" /></div>' : ''}
           </div>
-          <div class="grid-2">
-            <div class="form-group">
-              <label class="form-label" for="asg-priority">Priority</label>
-              <select id="asg-priority" class="form-control">
-                <option value="high">High</option>
-                <option value="medium" selected>Medium</option>
-                <option value="low">Low</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="asg-hours">Estimated Hours</label>
-              <input id="asg-hours" type="number" step="0.5" min="0.5" value="2.5" class="form-control" />
-            </div>
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="asg-notes">Task Details</label>
-            <textarea id="asg-notes" class="form-control" placeholder="Deliverables, rubric notes..."></textarea>
-          </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-ghost" id="cancel-asg-btn">Cancel</button>
-            <button type="submit" class="btn btn-primary" id="save-asg-btn">Add Assignment</button>
-          </div>
+          <div class="form-group"><label class="form-label" for="asg-notes">Task Details</label><textarea id="asg-notes" class="form-control" placeholder="Deliverables, rubric notes...">${existing ? ui.escapeHtml(existing.notes || '') : ''}</textarea></div>
+          <div class="modal-footer"><button type="button" class="btn btn-ghost" id="cancel-asg-btn">Cancel</button><button type="submit" class="btn btn-primary" id="save-asg-btn">${existing ? 'Update Assignment' : 'Add Assignment'}</button></div>
         </form>
       `,
       onMount() {
@@ -65,21 +45,23 @@
           btn.disabled = true;
           btn.textContent = 'Saving...';
           try {
-            await api.assignments.create({
+            const payload = {
               title: document.getElementById('asg-title').value,
               subjectId: document.getElementById('asg-subject').value,
               dueDate: document.getElementById('asg-due').value,
               priority: document.getElementById('asg-priority').value,
-              estimatedHours: document.getElementById('asg-hours').value,
               notes: document.getElementById('asg-notes').value,
-            });
+            };
+            if (!live) payload.estimatedHours = document.getElementById('asg-hours').value;
+            if (existing) await api.assignments.update(existing.id, payload);
+            else await api.assignments.create(payload);
             ui.closeModal();
-            ui.showToast('Assignment created!', 'success');
+            ui.showToast(existing ? 'Assignment updated.' : 'Assignment created!', 'success');
             loadAssignments();
           } catch (err) {
             ui.showToast(err.message, 'error');
             btn.disabled = false;
-            btn.textContent = 'Add Assignment';
+            btn.textContent = existing ? 'Update Assignment' : 'Add Assignment';
           }
         });
       },
@@ -87,10 +69,11 @@
   }
 
   function renderTable() {
+    const live = !window.EDUFORGE_CONFIG.USE_MOCK;
     const filtered = assignments.filter((a) => {
       const matchStatus = statusFilter === 'all' || a.status === statusFilter;
       const q = searchQuery.toLowerCase();
-      const matchSearch = !q || a.title.toLowerCase().includes(q) || a.subjectCode.toLowerCase().includes(q);
+      const matchSearch = !q || a.title.toLowerCase().includes(q) || String(a.subjectCode || a.subjectLabel || '').toLowerCase().includes(q);
       return matchStatus && matchSearch;
     });
 
@@ -107,7 +90,7 @@
         actionId: 'empty-create-asg',
       });
       const btn = document.getElementById('empty-create-asg');
-      if (btn) btn.addEventListener('click', openCreateModal);
+      if (btn) btn.addEventListener('click', () => openCreateModal());
       return;
     }
 
@@ -133,18 +116,20 @@
                   <div style="font-weight:600;">${ui.escapeHtml(a.title)}</div>
                   <div class="text-xs text-muted">${ui.escapeHtml(a.notes)}</div>
                 </td>
-                <td>${ui.renderBadge(a.subjectCode, 'cyan')}</td>
-                <td>${ui.escapeHtml(a.dueDate)}</td>
+                <td>${ui.renderBadge(a.subjectCode || a.subjectLabel || '—', 'cyan')}</td>
+                <td>${ui.escapeHtml(a.dueDate || '—')}</td>
                 <td>${ui.renderBadge(a.priority.toUpperCase(), priorityMap[a.priority] || 'neutral')}</td>
                 <td>
                   <select class="demo-state-select status-select" data-id="${ui.escapeHtml(a.id)}" aria-label="Change assignment status">
-                    <option value="pending" ${a.status === 'pending' ? 'selected' : ''}>Pending</option>
-                    <option value="in_progress" ${a.status === 'in_progress' ? 'selected' : ''}>In Progress</option>
-                    <option value="overdue" ${a.status === 'overdue' ? 'selected' : ''}>Overdue</option>
-                    <option value="completed" ${a.status === 'completed' ? 'selected' : ''}>Completed</option>
+                    <option value="pending" ${(a.apiStatus || a.status) === 'pending' ? 'selected' : ''}>Pending</option>
+                    <option value="in_progress" ${(a.apiStatus || a.status) === 'in_progress' ? 'selected' : ''}>In Progress</option>
+                    ${!live ? `<option value="overdue" ${a.status === 'overdue' ? 'selected' : ''}>Overdue</option>` : ''}
+                    <option value="completed" ${(a.apiStatus || a.status) === 'completed' ? 'selected' : ''}>Completed</option>
                   </select>
+                  ${live && a.status === 'overdue' ? ui.renderBadge('Overdue', 'rose') : ''}
                 </td>
                 <td>
+                  <button type="button" class="btn btn-secondary btn-sm edit-asg-btn" data-id="${ui.escapeHtml(a.id)}">Edit</button>
                   <button type="button" class="btn btn-danger btn-sm delete-asg-btn" data-id="${ui.escapeHtml(a.id)}">Delete</button>
                 </td>
               </tr>`
@@ -168,6 +153,13 @@
       });
     });
 
+    container.querySelectorAll('.edit-asg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const assignment = assignments.find((item) => item.id === btn.getAttribute('data-id'));
+        if (assignment) openCreateModal(assignment);
+      });
+    });
+
     container.querySelectorAll('.delete-asg-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-id');
@@ -188,8 +180,13 @@
     root.innerHTML = ui.renderSkeletonList(4);
     try {
       const [asgList, subList] = await Promise.all([api.assignments.list(), api.subjects.list()]);
-      assignments = asgList;
       subjects = subList;
+      assignments = asgList.map((assignment) => ({
+        ...assignment,
+        subjectLabel: subjects.find((subject) => subject.id === assignment.subjectId)?.code
+          || subjects.find((subject) => subject.id === assignment.subjectId)?.name
+          || '',
+      }));
 
       const countBy = (st) => assignments.filter((a) => a.status === st).length;
 
@@ -218,7 +215,7 @@
         <div id="assignments-list-container"></div>
       `;
 
-      document.getElementById('new-asg-btn').addEventListener('click', openCreateModal);
+      document.getElementById('new-asg-btn').addEventListener('click', () => openCreateModal());
       document.getElementById('asg-search').addEventListener('input', (e) => {
         searchQuery = e.target.value;
         renderTable();

@@ -175,7 +175,7 @@ def test_migration_installs_schema_indexes_triggers_and_rls(test_db):
             assert await connection.fetchval(
                 "SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid "
                 "JOIN pg_namespace n ON n.oid=c.relnamespace "
-                "WHERE n.nspname='public' AND NOT t.tgisinternal"
+                "WHERE n.nspname IN ('public', 'auth') AND NOT t.tgisinternal"
             ) == 6
             assert await connection.fetchval(
                 "SELECT count(*) FROM pg_policies WHERE schemaname='public'"

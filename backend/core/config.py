@@ -59,8 +59,14 @@ class Settings:
         ).rstrip("/")
         self.ai_model = os.getenv("AI_MODEL", "")
         self.ai_provider = os.getenv("AI_PROVIDER", "openai-compatible")
+        cors_allowed_origins = os.getenv("CORS_ALLOWED_ORIGINS", "").strip()
+        # The static frontend's documented local preview origin is allowed by
+        # default in development. Production deployments must configure their
+        # exact HTTPS origin explicitly.
+        if not cors_allowed_origins and self.environment == "development":
+            cors_allowed_origins = "http://127.0.0.1:5500"
         self.cors_allowed_origins = _parse_cors_origins(
-            os.getenv("CORS_ALLOWED_ORIGINS", "")
+            cors_allowed_origins
         )
 
     @property

@@ -17,15 +17,17 @@
   };
 
   function renderDashboardView(data) {
+    const live = !window.EDUFORGE_CONFIG.USE_MOCK;
+    const stats = data.stats || {};
     if (
-      !data.subjects.length &&
-      !data.upcomingAssignments.length &&
-      data.stats.subjectsCount === 0
+      (live && !stats.subjectsCount && !stats.assignmentsCount && !stats.notesCount && !stats.skillsCount)
+      || (!live && !data.subjects.length && !data.upcomingAssignments.length && stats.subjectsCount === 0)
     ) {
       root.innerHTML = ui.renderEmptyState({
         title: 'Your dashboard is currently empty',
-        description:
-          'Add your semester subjects and assignments, or switch State back to Normal to explore sample student data.',
+        description: live
+          ? 'Add a subject, assignment, note, or skill to begin your dashboard.'
+          : 'Add your semester subjects and assignments, or switch State back to Normal to explore sample student data.',
         actionLabel: 'Add First Subject',
         actionId: 'dash-empty-cta',
       });
@@ -34,30 +36,35 @@
       return;
     }
 
-    const firstName = (data.user.fullName || 'Student').split(' ')[0];
+    const firstName = (data.user && data.user.fullName ? data.user.fullName : 'Student').split(' ')[0];
     const q = currentSearch.trim().toLowerCase();
 
     const filteredTasks = data.upcomingAssignments.filter(
-      (a) => !q || a.title.toLowerCase().includes(q) || a.subjectCode.toLowerCase().includes(q)
+      (a) => !q || a.title.toLowerCase().includes(q) || String(a.subjectCode || a.subjectLabel || '').toLowerCase().includes(q)
     );
     const filteredSubjects = data.subjects.filter(
-      (s) => !q || s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q)
+      (s) => !q || s.name.toLowerCase().includes(q) || String(s.code || '').toLowerCase().includes(q)
     );
 
     const maxHours = Math.max(...(data.weeklyStudyHours || []).map((d) => d.hours), 1);
-    const firstSubjectName = (data.subjects[0] && data.subjects[0].name) || 'Database Normalization';
+    const firstSubjectName = (data.subjects[0] && data.subjects[0].name) || (live ? 'your subjects' : 'Database Normalization');
 
     root.innerHTML = `
       <section class="welcome-banner">
         <div>
           <div class="date">${weekdayLabel()} · YOUR PERSONAL DASHBOARD</div>
           <h3>Welcome back, ${ui.escapeHtml(firstName)} <span style="color:#7ce5ff;">✦</span></h3>
-          <p>Ready to make progress on your goals today? (${ui.escapeHtml(data.user.program)} · ${ui.escapeHtml(data.user.semester)})</p>
+          <p>${live ? 'Your dashboard reflects records and counts currently available from EduForge.' : `Ready to make progress on your goals today? (${ui.escapeHtml(data.user.program)} · ${ui.escapeHtml(data.user.semester)})`}</p>
         </div>
         <button type="button" id="welcome-chat-btn" class="btn btn-primary">Chat with AI assistant ↗</button>
       </section>
 
-      <section class="grid-4 mb-4" aria-label="Key academic metrics">
+      ${live ? `<section class="grid-4 mb-4" aria-label="Key academic metrics">
+        <div class="stat-card"><div class="stat-label">Subjects</div><div class="stat-value">${stats.subjectsCount}</div><div class="stat-meta">Stored subjects</div></div>
+        <div class="stat-card"><div class="stat-label">Assignments</div><div class="stat-value">${stats.assignmentsCount}</div><div class="stat-meta">${stats.pendingOnlyCount} pending · ${stats.inProgressCount} active · ${stats.completedAssignments} complete · ${stats.overdueAssignments} overdue</div></div>
+        <div class="stat-card"><div class="stat-label">Notes</div><div class="stat-value">${stats.notesCount}</div><div class="stat-meta">Stored study notes</div></div>
+        <div class="stat-card"><div class="stat-label">Skills</div><div class="stat-value">${stats.skillsCount}</div><div class="stat-meta">${stats.latestSkillProgressCount} with progress recorded</div></div>
+      </section>` : `<section class="grid-4 mb-4" aria-label="Key academic metrics">
         <div class="stat-card">
           <div class="flex justify-between items-center">
             <span class="stat-label">Active subjects</span>
@@ -93,7 +100,7 @@
           <div class="stat-value">${data.user.streakDays || 1} <small style="font-size:13px;color:var(--text-secondary);">days</small></div>
           <div class="stat-meta">Build your momentum</div>
         </div>
-      </section>
+      </section>`}
 
       <div class="grid-main-aside">
         <div>
@@ -115,7 +122,7 @@
                           </button>
                           <div class="task-info">
                             <span class="task-title">${ui.escapeHtml(a.title)}</span>
-                            <span class="task-sub">${ui.escapeHtml(a.subjectCode)} · Due ${ui.escapeHtml(a.dueDate)} · ${a.estimatedHours}h</span>
+                            <span class="task-sub">${ui.escapeHtml(a.subjectCode || a.subjectLabel || '—')} · ${a.dueDate ? `Due ${ui.escapeHtml(a.dueDate)}` : 'No due date'}${!live && a.estimatedHours != null ? ` · ${a.estimatedHours}h` : ''}</span>
                           </div>
                           ${tagForAssignment(a)}
                         </div>`;
@@ -126,7 +133,7 @@
             </div>
           </section>
 
-          <section class="card">
+          ${!live ? `<section class="card">
             <div class="card-header">
               <h2 class="card-title">Weekly study activity</h2>
               ${ui.renderBadge('This week', 'cyan')}
@@ -144,7 +151,7 @@
                 })
                 .join('')}
             </div>
-          </section>
+          </section>` : `<section class="card"><div class="card-header"><h2 class="card-title">Weekly study activity</h2></div><p class="text-sm text-muted">Weekly study hours are not provided by the current API.</p></section>`}
         </div>
 
         <div>
@@ -160,8 +167,7 @@
                       (s) => `
                   <div class="progress-row">
                     <span class="subject-label" title="${ui.escapeHtml(s.name)}">${ui.escapeHtml(s.name)}</span>
-                    ${ui.renderProgressBar(s.progress, s.color === 'emerald' ? 'emerald' : s.color === 'amber' ? 'amber' : s.color === 'violet' ? 'violet' : '')}
-                    <span class="text-xs text-muted" style="width:34px;text-align:right;">${s.progress}%</span>
+                    ${live ? '<span class="text-xs text-muted">Progress unavailable</span>' : `${ui.renderProgressBar(s.progress, s.color === 'emerald' ? 'emerald' : s.color === 'amber' ? 'amber' : s.color === 'violet' ? 'violet' : '')}<span class="text-xs text-muted" style="width:34px;text-align:right;">${s.progress}%</span>`}
                   </div>`
                     )
                     .join('')
@@ -169,7 +175,7 @@
             }
           </section>
 
-          <section class="card mb-4">
+          ${!live ? `<section class="card mb-4">
             <div class="card-header">
               <h2 class="card-title">AI study suggestion</h2>
               <span style="color:#b5a6ff;font-size:13px;font-weight:700;">✦ PingSpace</span>
@@ -179,7 +185,7 @@
               <p>Try a 25-minute focused session on ${ui.escapeHtml(firstSubjectName)}, then test yourself with 5 quick revision questions.</p>
               <button type="button" id="dash-ai-suggest-btn" class="mini-btn" style="background:transparent;border-color:#7770c8;color:#d8d2ff;">Start with AI →</button>
             </div>
-          </section>
+          </section>` : ''}
 
           <section class="card">
             <div class="card-header">

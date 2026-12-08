@@ -6,6 +6,8 @@
   const showError = (msg) => {
     if (!alertBox) return;
     alertBox.textContent = msg;
+    alertBox.classList.remove('info');
+    alertBox.classList.add('error');
     alertBox.classList.remove('hidden');
   };
   const clearError = () => {
@@ -13,6 +15,15 @@
     alertBox.classList.add('hidden');
     alertBox.textContent = '';
   };
+
+  if (!window.EDUFORGE_CONFIG.USE_MOCK && window.EduForgeAuth) {
+    window.EduForgeAuth.ready().then((session) => {
+      if (session && /login\.html$/.test(window.location.pathname)) window.location.replace('dashboard.html');
+    }).catch(() => showError('Unable to restore your sign-in session. Please sign in again.'));
+    if (new URLSearchParams(window.location.search).get('reason') === 'session-expired') {
+      showError('Your session expired. Please sign in again.');
+    }
+  }
 
   const loginForm = document.getElementById('login-form');
   if (loginForm) {
@@ -40,8 +51,8 @@
         showError('Please enter a valid student email address.');
         return;
       }
-      if (!password || password.length < 4) {
-        showError('Password must be at least 4 characters.');
+      if (!password || password.length < 6) {
+        showError('Password must be at least 6 characters.');
         return;
       }
 
@@ -162,7 +173,16 @@
       submitBtn.innerHTML = '<span class="spinner"></span> Creating account...';
 
       try {
-        await auth.register({ fullName, email, program, semester, password, selectedSubjects });
+        const result = await auth.register({ fullName, email, program, semester, password, selectedSubjects });
+        if (result.requiresEmailConfirmation) {
+          showError('Account created. Check your email and confirm your address before signing in.');
+          if (alertBox) alertBox.classList.remove('hidden');
+          alertBox?.classList.remove('error');
+          alertBox?.classList.add('info');
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Create Account';
+          return;
+        }
         showToast(`Welcome, ${fullName}! Opening your dashboard...`, 'success');
         setTimeout(() => {
           window.location.href = 'dashboard.html';
