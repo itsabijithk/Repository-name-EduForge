@@ -51,6 +51,7 @@ class Settings:
         self.database_url = os.getenv("DATABASE_URL", "")
         self.database_pool_mode = os.getenv("DATABASE_POOL_MODE", "session").lower()
         self.supabase_url = os.getenv("SUPABASE_URL", "").rstrip("/")
+        self.supabase_auth_api_key = os.getenv("SUPABASE_AUTH_API_KEY", "")
         self.supabase_jwt_secret = os.getenv("SUPABASE_JWT_SECRET", "")
         self.supabase_jwks_url = os.getenv("SUPABASE_JWKS_URL", "")
         self.ai_api_key = os.getenv("AI_API_KEY", "")
