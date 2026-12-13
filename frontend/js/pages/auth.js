@@ -162,13 +162,23 @@
       submitBtn.innerHTML = '<span class="spinner"></span> Creating account...';
 
       try {
-        await auth.register({ fullName, email, program, semester, password, selectedSubjects });
+        const result = await auth.register({ fullName, email, program, semester, password, selectedSubjects });
+        if (result.email_confirmation_required) {
+          showError('Account created. Check your email to confirm it, then sign in.');
+          alertBox.classList.remove('error');
+          alertBox.classList.add('info');
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Create Account';
+          return;
+        }
         showToast(`Welcome, ${fullName}! Opening your dashboard...`, 'success');
         setTimeout(() => {
           window.location.href = 'dashboard.html';
         }, 450);
       } catch (err) {
         showError(err.message || 'Registration failed.');
+        alertBox.classList.remove('info');
+        alertBox.classList.add('error');
         submitBtn.disabled = false;
         submitBtn.textContent = 'Create Account';
       }

@@ -9,6 +9,7 @@ from core.config import get_settings
 from core.database import close_database
 from routes.ai import router as ai_router
 from routes.assignments import router as assignments_router
+from routes.auth import router as auth_router
 from routes.dashboard import router as dashboard_router
 from routes.health import router as health_router
 from routes.notes import router as notes_router
@@ -53,6 +54,7 @@ def root():
 
 
 app.include_router(health_router)
+app.include_router(auth_router)
 app.include_router(profiles_router)
 app.include_router(subjects_router)
 app.include_router(assignments_router)

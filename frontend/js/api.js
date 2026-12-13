@@ -152,7 +152,7 @@
           body: JSON.stringify(payload),
         });
         session().accessToken = res.access_token || null;
-        session().user = res.user || null;
+        session().user = res.access_token ? res.user || null : null;
         return res;
       }
       return mockCall((data, clone) => {
