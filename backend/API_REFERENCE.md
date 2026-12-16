@@ -77,6 +77,21 @@ Skill descriptions are limited to 20,000 characters. Progress snapshots are appe
 
 AI content is transmitted to the configured OpenAI-compatible provider and stored in RLS-protected `ai_history`. Configure `AI_API_KEY` and `AI_MODEL` on the backend only. The backend does not return provider error bodies or follow redirects with the key.
 
+## Student messaging
+
+| Method | Path | Behavior |
+| --- | --- | --- |
+| GET | `/messaging/students?q=...` | Search registered students by display name; returns only an ID and display name (2–80 character query, up to 20 results) |
+| GET | `/messaging/conversations` | List the caller's conversations with latest message preview and unread count |
+| POST | `/messaging/direct` | Create or return a private conversation for `{ "student_id": "<uuid>" }` |
+| POST | `/messaging/groups` | Create `{ "name": "...", "member_ids": ["<uuid>"] }` |
+| POST | `/messaging/conversations/{conversation_id}/members` | Add members to a group; only its creator/owner may do so |
+| GET | `/messaging/conversations/{conversation_id}/messages` | Read the latest messages visible to a conversation member (up to 100) |
+| POST | `/messaging/conversations/{conversation_id}/messages` | Append `{ "content": "..." }` (1–10,000 characters) |
+| POST | `/messaging/conversations/{conversation_id}/read` | Mark the caller's conversation as read |
+
+Every route requires a Supabase Auth bearer token. The `202612160001_messaging.sql` migration creates the messaging tables and RLS policies; apply it only after the initial profiles schema is installed and approved. The migration adds `messages` to `supabase_realtime` when that publication exists. The browser subscribes to message inserts, while PostgreSQL RLS enforces member visibility. Messages are append-only for authenticated users. Membership, database grants, and RLS jointly restrict access.
+
 ## Error responses
 
 - `401`: missing or invalid access token.

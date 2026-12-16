@@ -43,6 +43,12 @@
         profile: '/profiles/me',
         preferences: null,
       },
+      messaging: {
+        students: '/messaging/students',
+        conversations: '/messaging/conversations',
+        direct: '/messaging/direct',
+        groups: '/messaging/groups',
+      },
       ai: {
         chat: '/ai/chat',
         summarize: '/ai/summarize',
