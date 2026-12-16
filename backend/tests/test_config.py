@@ -50,6 +50,18 @@ def test_jwks_url_defaults_from_supabase_url_and_jwt_secret_stays_blank(
     assert settings.supabase_jwt_secret == ""
 
 
+def test_supabase_auth_api_key_is_loaded_from_environment(tmp_path, monkeypatch):
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "SUPABASE_AUTH_API_KEY=publishable-test-key\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(config, "_ENV_FILE", env_file)
+    monkeypatch.delenv("SUPABASE_AUTH_API_KEY", raising=False)
+
+    assert config.Settings().supabase_auth_api_key == "publishable-test-key"
+
+
 def test_cors_origins_are_exact_deduplicated_and_normalized():
     assert config._parse_cors_origins(
         " https://app.example.edu/,https://app.example.edu,http://localhost:3000 "

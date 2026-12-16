@@ -4,9 +4,10 @@
 
 1. Create or open the EduForge project in Supabase.
 2. In **Project Settings → API**, copy the project URL to `SUPABASE_URL`.
-3. In **Connect** or **Project Settings → Database**, copy a PostgreSQL URI to `DATABASE_URL`. Keep it in the backend `.env` only. For a persistent Uvicorn service, choose Direct if its network can reach the endpoint, otherwise choose the shared Session pooler; set `DATABASE_POOL_MODE` to `direct` or `session` to match. Use `transaction` only for a short-lived/serverless deployment; the backend disables prepared statement caches and the local pool for that mode. The backend requires SSL and handles the dashboard's `sslmode=require` URI option.
-4. Supabase asymmetric signing keys are verified through the project JWKS endpoint. For a legacy HS256 project only, put its JWT secret in `SUPABASE_JWT_SECRET`. Never put either value in frontend configuration or commit `.env`.
-5. Copy `.env.example` to `.env`, replace placeholders locally, and install dependencies:
+3. Copy the project's publishable key (or legacy anon key) to `SUPABASE_AUTH_API_KEY`. The backend uses it only for Supabase Auth signup and password login; never use a service-role key.
+4. In **Connect** or **Project Settings → Database**, copy a PostgreSQL URI to `DATABASE_URL`. Keep it in the backend `.env` only. For a persistent Uvicorn service, choose Direct if its network can reach the endpoint, otherwise choose the shared Session pooler; set `DATABASE_POOL_MODE` to `direct` or `session` to match. Use `transaction` only for a short-lived/serverless deployment; the backend disables prepared statement caches and the local pool for that mode. The backend requires SSL and handles the dashboard's `sslmode=require` URI option.
+5. Supabase asymmetric signing keys are verified through the project JWKS endpoint. For a legacy HS256 project only, put its JWT secret in `SUPABASE_JWT_SECRET`. Never put either value in frontend configuration or commit `.env`.
+6. Copy `.env.example` to `.env`, replace placeholders locally, and install dependencies:
 
    ```powershell
    Copy-Item .env.example .env
@@ -18,7 +19,7 @@
 
 In development, CORS allows the documented static frontend origin `http://127.0.0.1:5500`. For production, set `CORS_ALLOWED_ORIGINS` to the exact comma-separated HTTPS frontend origin(s), such as `https://app.example.edu`. Wildcards are rejected; credentials are disabled, and only the `Authorization` and `Content-Type` headers are allowed. `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, and browser preflight are supported.
 
-The frontend-facing publishable key is not used by this backend's direct PostgreSQL or JWKS flow, so it is intentionally absent from the backend settings. No service-role key is needed.
+The publishable/anon key is used only for the public Supabase Auth endpoints. No service-role key is needed.
 
 ## Render deployment
 
@@ -46,6 +47,8 @@ The API verifies Supabase access-token issuer, audience, signature, expiry, and 
 ## Profile API
 
 Authenticated routes provide `GET /profiles/me` and `PATCH /profiles/me`. The API derives the profile ID from the verified bearer token, filters every query by that ID, and also relies on the authenticated PostgreSQL role and RLS. The signup trigger in the prepared migration creates the initial profile row. These database-backed routes require the migration to be applied before use.
+
+`POST /auth/register` creates the Supabase Auth user and sends the submitted full name as `user_metadata.display_name`, which the existing signup trigger copies into `profiles.display_name`. If email confirmation is enabled, the response has `email_confirmation_required: true` and no access token; the student must confirm the email and then use `POST /auth/login`. Program, semester, and selected subject names are retained as Supabase user metadata; they do not add columns or bypass the existing schema. `POST /auth/login` returns the Supabase access token used by protected API routes.
 
 ## Academic APIs
 

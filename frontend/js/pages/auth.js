@@ -189,6 +189,8 @@
         }, 450);
       } catch (err) {
         showError(err.message || 'Registration failed.');
+        alertBox.classList.remove('info');
+        alertBox.classList.add('error');
         submitBtn.disabled = false;
         submitBtn.textContent = 'Create Account';
       }

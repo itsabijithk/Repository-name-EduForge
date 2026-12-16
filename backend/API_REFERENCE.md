@@ -6,6 +6,15 @@ Interactive OpenAPI documentation is available at `/docs` when the service is ru
 
 For browser-based frontend calls from another origin, configure exact allowed origins in backend `CORS_ALLOWED_ORIGINS`. The API does not enable wildcard origins or credential cookies.
 
+## Authentication
+
+| Method | Path | Behavior |
+| --- | --- | --- |
+| POST | `/auth/register` | Create a Supabase Auth user from `{ "fullName": "...", "email": "...", "password": "...", "program": "...", "semester": "...", "selectedSubjects": [{ "code": "...", "name": "..." }] }` |
+| POST | `/auth/login` | Exchange `{ "email": "...", "password": "..." }` for a Supabase access token |
+
+`fullName`, `email`, and `password` are required for registration; the other fields are optional. Registration maps `fullName` to Supabase `user_metadata.display_name`, which the existing signup trigger uses to create `profiles.display_name`. Program, semester, and selected subject code/name values remain in Auth user metadata; they do not change the relational schema. The API requires `SUPABASE_URL` and `SUPABASE_AUTH_API_KEY` (a publishable or legacy anon key); service-role credentials are not used. If email confirmation is enabled, registration returns HTTP 201 with `email_confirmation_required: true` and no access token; the user must confirm their email and then sign in. Otherwise the response includes an access token and user summary. Login returns 401 for invalid credentials and a bearer access token on success.
+
 ## Profiles
 
 | Method | Path | Behavior |
