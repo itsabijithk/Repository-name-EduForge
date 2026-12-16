@@ -53,7 +53,7 @@ test('Vercel build emits public runtime config and the pinned Supabase SDK', (t)
   assert.equal(existsSync(path.join(outputRoot, 'assets/vendor/supabase.js')), true);
   const pagesRoot = path.join(outputRoot, 'pages');
   const pages = readdirSync(pagesRoot).filter((file) => file.endsWith('.html'));
-  assert.equal(pages.length, 10);
+  assert.equal(pages.length, 11);
   for (const page of pages) {
     const html = readFileSync(path.join(pagesRoot, page), 'utf8');
     assert.match(html, /\.\.\/assets\/vendor\/supabase\.js/);

@@ -12,6 +12,7 @@ from routes.assignments import router as assignments_router
 from routes.dashboard import router as dashboard_router
 from routes.health import router as health_router
 from routes.notes import router as notes_router
+from routes.messaging import router as messaging_router
 from routes.profiles import router as profiles_router
 from routes.skills import router as skills_router
 from routes.subjects import router as subjects_router
@@ -59,6 +60,7 @@ def create_app(settings_override=None) -> FastAPI:
     application.include_router(skills_router)
     application.include_router(dashboard_router)
     application.include_router(ai_router)
+    application.include_router(messaging_router)
     return application
 
 

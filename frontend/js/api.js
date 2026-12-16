@@ -1136,6 +1136,173 @@
     },
   };
 
+  const mockMessaging = {
+    conversations: [],
+    messages: new Map(),
+    students: [
+      { id: 'mock-student-ava', display_name: 'Ava Student' },
+      { id: 'mock-student-noah', display_name: 'Noah Student' },
+      { id: 'mock-student-maya', display_name: 'Maya Student' },
+    ],
+  };
+
+  function normalizeConversation(row) {
+    return {
+      id: row.id,
+      kind: row.kind,
+      name: row.name || null,
+      title: row.kind === 'group' ? row.name : (row.peer_name || 'Student'),
+      peerName: row.peer_name || null,
+      lastMessage: row.last_message || '',
+      createdAt: row.created_at,
+      lastMessageAt: row.last_message_at || null,
+      unreadCount: Number(row.unread_count || 0),
+      canAddMembers: Boolean(row.can_add_members),
+    };
+  }
+
+  function normalizeMessage(row) {
+    return {
+      id: row.id,
+      conversationId: row.conversation_id,
+      userId: row.user_id,
+      senderName: row.sender_name || 'Student',
+      content: row.content,
+      createdAt: row.created_at,
+    };
+  }
+
+  const messagingApi = {
+    async searchStudents(query) {
+      const clean = String(query || '').trim();
+      if (clean.length < 2) return [];
+      if (!cfg().USE_MOCK) {
+        const params = new URLSearchParams({ q: clean, limit: '20' });
+        const rows = await liveFetch(`${cfg().ENDPOINTS.messaging.students}?${params}`, { method: 'GET' });
+        return rows.map((row) => ({ id: row.id, displayName: row.display_name }));
+      }
+      return mockCall((_, clone) => clone(mockMessaging.students
+        .filter((student) => student.display_name.toLowerCase().includes(clean.toLowerCase()))));
+    },
+    async listConversations() {
+      if (!cfg().USE_MOCK) {
+        const rows = await liveFetch(cfg().ENDPOINTS.messaging.conversations, { method: 'GET' });
+        return rows.map(normalizeConversation);
+      }
+      return mockCall((_, clone) => clone(mockMessaging.conversations
+        .slice().sort((a, b) => String(b.lastMessageAt || b.createdAt).localeCompare(String(a.lastMessageAt || a.createdAt)))));
+    },
+    async createDirect(studentId) {
+      if (!cfg().USE_MOCK) {
+        const safeId = requireUuid(studentId, 'Student');
+        const row = await liveFetch(cfg().ENDPOINTS.messaging.direct, {
+          method: 'POST', body: JSON.stringify({ student_id: decodeURIComponent(safeId) }),
+        });
+        return row.id;
+      }
+      return mockCall(() => {
+        let conversation = mockMessaging.conversations.find((item) => item.kind === 'direct' && item.peerId === studentId);
+        if (!conversation) {
+          const peer = mockMessaging.students.find((student) => student.id === studentId);
+          if (!peer) throw new ApiError('Student not found.', 404);
+          conversation = {
+            id: `mock-conversation-${Date.now()}`, kind: 'direct', name: null,
+            title: peer.display_name, peerName: peer.display_name, peerId: studentId,
+            createdAt: new Date().toISOString(), lastMessageAt: null, lastMessage: '', unreadCount: 0,
+          };
+          mockMessaging.conversations.unshift(conversation);
+          mockMessaging.messages.set(conversation.id, []);
+        }
+        return conversation.id;
+      });
+    },
+    async createGroup(name, memberIds = []) {
+      const cleanName = String(name || '').trim();
+      if (!cleanName || cleanName.length > 120) throw new ApiError('Enter a group name up to 120 characters.', 422);
+      if (!Array.isArray(memberIds) || memberIds.length > 100) throw new ApiError('Choose up to 100 group members.', 422);
+      if (!cfg().USE_MOCK) {
+        const ids = memberIds.map((id) => decodeURIComponent(requireUuid(id, 'Student')));
+        const row = await liveFetch(cfg().ENDPOINTS.messaging.groups, {
+          method: 'POST', body: JSON.stringify({ name: cleanName, member_ids: ids }),
+        });
+        return row.id;
+      }
+      return mockCall(() => {
+        const conversation = {
+          id: `mock-group-${Date.now()}`, kind: 'group', name: cleanName,
+          title: cleanName, createdAt: new Date().toISOString(), lastMessageAt: null,
+          lastMessage: '', unreadCount: 0, memberIds: [...memberIds],
+        };
+        mockMessaging.conversations.unshift(conversation);
+        mockMessaging.messages.set(conversation.id, []);
+        return conversation.id;
+      });
+    },
+    async addGroupMembers(conversationId, memberIds) {
+      if (!cfg().USE_MOCK) {
+        const safeId = requireUuid(conversationId, 'Conversation');
+        const ids = memberIds.map((id) => decodeURIComponent(requireUuid(id, 'Student')));
+        return liveFetch(`${cfg().ENDPOINTS.messaging.conversations}/${safeId}/members`, {
+          method: 'POST', body: JSON.stringify({ member_ids: ids }),
+        });
+      }
+      return mockCall(() => {
+        const conversation = mockMessaging.conversations.find((item) => item.id === conversationId);
+        if (!conversation || conversation.kind !== 'group') throw new ApiError('Group not found.', 404);
+        conversation.memberIds = [...new Set([...(conversation.memberIds || []), ...memberIds])];
+        return { added: memberIds.length };
+      });
+    },
+    async listMessages(conversationId, { limit = 100 } = {}) {
+      if (!Number.isInteger(Number(limit)) || Number(limit) < 1 || Number(limit) > 100) {
+        throw new ApiError('Message limit must be between 1 and 100.', 422);
+      }
+      if (!cfg().USE_MOCK) {
+        const safeId = requireUuid(conversationId, 'Conversation');
+        const params = new URLSearchParams({ limit: String(limit) });
+        const rows = await liveFetch(`${cfg().ENDPOINTS.messaging.conversations}/${safeId}/messages?${params}`, { method: 'GET' });
+        return rows.map(normalizeMessage);
+      }
+      return mockCall((_, clone) => clone((mockMessaging.messages.get(conversationId) || []).slice(-Number(limit))));
+    },
+    async sendMessage(conversationId, content) {
+      const clean = String(content || '').trim();
+      if (!clean || clean.length > 10000) throw new ApiError('Message must contain 1–10,000 characters.', 422);
+      if (!cfg().USE_MOCK) {
+        const safeId = requireUuid(conversationId, 'Conversation');
+        const row = await liveFetch(`${cfg().ENDPOINTS.messaging.conversations}/${safeId}/messages`, {
+          method: 'POST', body: JSON.stringify({ content: clean }),
+        });
+        return normalizeMessage(row);
+      }
+      return mockCall(() => {
+        const conversation = mockMessaging.conversations.find((item) => item.id === conversationId);
+        if (!conversation) throw new ApiError('Conversation not found.', 404);
+        const message = {
+          id: `mock-message-${Date.now()}`, conversationId,
+          userId: session().user?.id || 'mock-current-user',
+          senderName: session().user?.fullName || 'You', content: clean, createdAt: new Date().toISOString(),
+        };
+        mockMessaging.messages.get(conversationId).push(message);
+        conversation.lastMessage = clean;
+        conversation.lastMessageAt = message.createdAt;
+        return message;
+      });
+    },
+    async markRead(conversationId) {
+      if (!cfg().USE_MOCK) {
+        const safeId = requireUuid(conversationId, 'Conversation');
+        await liveFetch(`${cfg().ENDPOINTS.messaging.conversations}/${safeId}/read`, { method: 'POST' });
+        return { ok: true };
+      }
+      return mockCall(() => {
+        const conversation = mockMessaging.conversations.find((item) => item.id === conversationId);
+        if (conversation) conversation.unreadCount = 0;
+        return { ok: true };
+      });
+    },
+  };
+
   function generatePingSpaceStudyReply(prompt, subject, data) {
     const q = prompt.toLowerCase();
     const subjectLine = subject ? `Context: ${subject.code} (${subject.name})\n\n` : '';
@@ -1305,6 +1472,7 @@
     skills: skillsApi,
     analytics: analyticsApi,
     settings: settingsApi,
+    messaging: messagingApi,
     ai: aiApi,
   };
 })(window);

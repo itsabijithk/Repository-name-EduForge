@@ -1,5 +1,7 @@
 # EduForge Frontend
 
+The protected Chat page supports private student conversations, groups, message history, unread counts, and Supabase Realtime message notifications. Messaging requires the backend messaging API and the reviewed `202612160001_messaging.sql` migration; local mock mode uses in-memory conversations only.
+
 Responsive HTML/CSS/JavaScript frontend for **EduForge**, with a centralized API layer and Supabase Auth integration.
 
 ## Pages Included
