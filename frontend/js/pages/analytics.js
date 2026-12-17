@@ -8,6 +8,29 @@
     try {
       const data = await api.analytics.getOverview();
 
+      if (data.live) {
+        const breakdown = data.assignmentBreakdown;
+        if (!data.subjectCount && !data.assignmentCount && !data.skillCount) {
+          root.innerHTML = ui.renderEmptyState({
+            title: 'No academic records yet',
+            description: 'Add subjects, assignments, or skills to see your current progress counts.',
+          });
+          return;
+        }
+        root.innerHTML = `
+          <section class="grid-3 mb-4" aria-label="Available progress counts">
+            <div class="card"><div class="stat-label">Subjects</div><div class="stat-value">${data.subjectCount}</div><div class="stat-meta">Stored subjects</div></div>
+            <div class="card"><div class="stat-label">Assignments</div><div class="stat-value">${data.assignmentCount}</div><div class="stat-meta">${breakdown.pending} pending · ${breakdown.in_progress} in progress · ${breakdown.completed} completed</div></div>
+            <div class="card"><div class="stat-label">Skills</div><div class="stat-value">${data.skillCount}</div><div class="stat-meta">${data.latestSkillProgressCount} with progress recorded</div></div>
+          </section>
+          <section class="card" aria-label="Analytics availability">
+            <h2 class="card-title mb-1">Additional analytics</h2>
+            <p class="text-sm text-muted">Weekly study time, focus distribution, consistency streaks, and subject mastery are not available from the current backend API.</p>
+            <p class="text-sm mt-2">Overdue assignments: <strong>${breakdown.overdue}</strong></p>
+          </section>`;
+        return;
+      }
+
       if (!data.weeklyStudyHours.length) {
         root.innerHTML = ui.renderEmptyState({
           title: 'No analytics data yet',

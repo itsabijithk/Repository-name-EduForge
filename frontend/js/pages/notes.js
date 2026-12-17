@@ -9,12 +9,14 @@
   let searchQuery = '';
 
   function openNoteModal(existing = null) {
+    const live = !window.EDUFORGE_CONFIG.USE_MOCK;
     const subjectOpts = subjects
       .map(
         (s) =>
           `<option value="${ui.escapeHtml(s.id)}" ${existing && existing.subjectId === s.id ? 'selected' : ''}>${ui.escapeHtml(s.code)} — ${ui.escapeHtml(s.name)}</option>`
       )
       .join('');
+    const subjectSelect = `${live ? `<option value="" ${!existing || !existing.subjectId ? 'selected' : ''}>No subject</option>` : ''}${subjectOpts || (!live ? '<option value="sub_1">CS301</option>' : '')}`;
 
     ui.openModal({
       title: existing ? 'Edit Study Note' : 'New Study Note',
@@ -27,7 +29,7 @@
           <div class="grid-2">
             <div class="form-group">
               <label class="form-label" for="note-subject">Subject</label>
-              <select id="note-subject" class="form-control">${subjectOpts || '<option value="sub_1">CS301</option>'}</select>
+              <select id="note-subject" class="form-control">${subjectSelect}</select>
             </div>
             <div class="form-group">
               <label class="form-label" for="note-tags">Tags (comma separated)</label>
@@ -117,7 +119,7 @@
             (n) => `
           <article class="card card-interactive">
             <div class="flex justify-between items-center mb-2">
-              ${ui.renderBadge(n.subjectCode, 'indigo')}
+              ${ui.renderBadge(n.subjectCode || n.subjectLabel || '—', 'indigo')}
               <span class="text-xs text-muted">Updated ${ui.escapeHtml(n.updatedAt)}</span>
             </div>
             <h2 class="card-title mb-2">${ui.escapeHtml(n.title)}</h2>
@@ -161,13 +163,18 @@
     root.innerHTML = ui.renderSkeletonCards(4, 'grid-2');
     try {
       const [notesList, subList] = await Promise.all([api.notes.list(), api.subjects.list()]);
-      notes = notesList;
       subjects = subList;
+      notes = notesList.map((note) => ({
+        ...note,
+        subjectLabel: subjects.find((subject) => subject.id === note.subjectId)?.code
+          || subjects.find((subject) => subject.id === note.subjectId)?.name
+          || '—',
+      }));
 
       const subOptions = subjects
         .map(
           (s) =>
-            `<option value="${ui.escapeHtml(s.id)}" ${subjectFilter === s.id ? 'selected' : ''}>${ui.escapeHtml(s.code)} — ${ui.escapeHtml(s.name)}</option>`
+            `<option value="${ui.escapeHtml(s.id)}" ${subjectFilter === s.id ? 'selected' : ''}>${ui.escapeHtml(s.code || s.name)} — ${ui.escapeHtml(s.name)}</option>`
         )
         .join('');
 
