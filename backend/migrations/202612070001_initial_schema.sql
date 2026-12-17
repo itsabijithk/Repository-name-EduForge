@@ -212,6 +212,18 @@ CREATE POLICY ai_history_owner_delete ON public.ai_history
     FOR DELETE TO authenticated
     USING (user_id = (SELECT auth.uid()));
 
+-- Supabase projects may grant new public tables to anon through default ACLs.
+-- RLS also denies anon rows, but revoke those API privileges explicitly.
+REVOKE ALL PRIVILEGES ON TABLE
+    public.profiles,
+    public.subjects,
+    public.assignments,
+    public.notes,
+    public.skills,
+    public.skill_progress,
+    public.ai_history
+FROM PUBLIC, anon;
+
 GRANT USAGE ON SCHEMA public TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.profiles TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON
@@ -226,4 +238,5 @@ REVOKE UPDATE, DELETE ON public.skill_progress FROM authenticated;
 GRANT SELECT, INSERT, DELETE ON public.ai_history TO authenticated;
 REVOKE UPDATE ON public.ai_history FROM authenticated;
 
-REVOKE ALL ON FUNCTION public.eduforge_handle_new_auth_user() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.eduforge_set_updated_at() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.eduforge_handle_new_auth_user() FROM PUBLIC, anon, authenticated;
