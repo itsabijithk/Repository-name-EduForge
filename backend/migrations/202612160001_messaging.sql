@@ -51,8 +51,7 @@ CREATE INDEX messages_sender_created_idx
     ON public.messages (user_id, created_at DESC);
 
 CREATE FUNCTION public.eduforge_is_conversation_member(
-    p_conversation_id uuid,
-    p_user_id uuid DEFAULT auth.uid()
+    p_conversation_id uuid
 )
 RETURNS boolean
 LANGUAGE sql
@@ -60,10 +59,10 @@ STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-    SELECT p_user_id IS NOT NULL AND EXISTS (
+    SELECT auth.uid() IS NOT NULL AND EXISTS (
         SELECT 1 FROM public.conversation_members AS cm
         WHERE cm.conversation_id = p_conversation_id
-          AND cm.user_id = p_user_id
+          AND cm.user_id = auth.uid()
     )
 $$;
 
@@ -186,7 +185,10 @@ ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY conversations_member_select ON public.conversations
     FOR SELECT TO authenticated
-    USING (public.eduforge_is_conversation_member(id));
+    USING (
+        public.eduforge_is_conversation_member(id)
+        OR created_by = (SELECT auth.uid())
+    );
 CREATE POLICY conversations_creator_insert ON public.conversations
     FOR INSERT TO authenticated
     WITH CHECK (
@@ -215,19 +217,21 @@ CREATE POLICY messages_member_insert ON public.messages
     );
 
 GRANT USAGE ON SCHEMA public TO authenticated;
+REVOKE ALL PRIVILEGES ON TABLE public.conversations, public.conversation_members, public.messages
+    FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT ON public.conversations TO authenticated;
 GRANT SELECT, INSERT ON public.conversation_members TO authenticated;
 GRANT UPDATE (last_read_at) ON public.conversation_members TO authenticated;
 GRANT SELECT, INSERT ON public.messages TO authenticated;
 
-REVOKE ALL ON FUNCTION public.eduforge_is_conversation_member(uuid, uuid) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.eduforge_is_conversation_owner(uuid) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.eduforge_can_add_conversation_member(uuid, uuid) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.eduforge_search_students(text, integer) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.eduforge_validate_student_ids(uuid[]) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.eduforge_conversation_members(uuid) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.eduforge_set_conversation_last_message() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.eduforge_is_conversation_member(uuid, uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.eduforge_is_conversation_member(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.eduforge_is_conversation_owner(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.eduforge_can_add_conversation_member(uuid, uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.eduforge_search_students(text, integer) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.eduforge_validate_student_ids(uuid[]) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.eduforge_conversation_members(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.eduforge_set_conversation_last_message() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.eduforge_is_conversation_member(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.eduforge_is_conversation_owner(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.eduforge_can_add_conversation_member(uuid, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.eduforge_search_students(text, integer) TO authenticated;

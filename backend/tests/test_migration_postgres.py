@@ -21,6 +21,16 @@ MIGRATION = (
     / "migrations"
     / "202612070001_initial_schema.sql"
 )
+PROFILE_BACKFILL = (
+    Path(__file__).parents[1]
+    / "migrations"
+    / "202612150001_backfill_existing_profiles.sql"
+)
+MESSAGING_MIGRATION = (
+    Path(__file__).parents[1]
+    / "migrations"
+    / "202612160001_messaging.sql"
+)
 TEST_DATABASE_URL = os.getenv("EDUFORGE_TEST_DATABASE_URL")
 if not TEST_DATABASE_URL:
     pytest.skip("EDUFORGE_TEST_DATABASE_URL is not configured", allow_module_level=True)
@@ -38,13 +48,17 @@ def _run(coroutine):
 
 @pytest.fixture(scope="module")
 def test_db():
-    """Install the migration into a fresh local test database and seed two users."""
+    """Install migrations in a disposable local database and seed students."""
 
     async def setup():
         connection = await asyncpg.connect(TEST_DATABASE_URL)
         try:
             await connection.execute(
                 "DO $$ BEGIN CREATE ROLE authenticated NOLOGIN; "
+                "EXCEPTION WHEN duplicate_object THEN NULL; END $$;"
+            )
+            await connection.execute(
+                "DO $$ BEGIN CREATE ROLE anon NOLOGIN; "
                 "EXCEPTION WHEN duplicate_object THEN NULL; END $$;"
             )
             await connection.execute("CREATE SCHEMA auth")
@@ -58,15 +72,49 @@ def test_db():
             )
             await connection.execute("GRANT USAGE ON SCHEMA auth TO authenticated")
             await connection.execute("GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated")
-            await connection.execute(MIGRATION.read_text(encoding="utf-8"))
-
-            first_user, second_user = uuid4(), uuid4()
+            await connection.execute(
+                "ALTER DEFAULT PRIVILEGES IN SCHEMA public "
+                "GRANT ALL ON TABLES TO anon, authenticated"
+            )
+            await connection.execute(
+                "ALTER DEFAULT PRIVILEGES IN SCHEMA public "
+                "GRANT EXECUTE ON FUNCTIONS TO anon, authenticated"
+            )
+            first_user, second_user, outsider_user = uuid4(), uuid4(), uuid4()
             await connection.execute(
                 "INSERT INTO auth.users (id, raw_user_meta_data) VALUES "
                 "($1, '{\"display_name\": \"Student One\"}'), "
-                "($2, '{\"display_name\": \"Student Two\"}')",
+                "($2, '{\"display_name\": \"Student Two\"}'), "
+                "($3, '{\"display_name\": \"Student Three\"}')",
                 first_user,
                 second_user,
+                outsider_user,
+            )
+            await connection.execute(MIGRATION.read_text(encoding="utf-8"))
+            await connection.execute(
+                "INSERT INTO public.profiles (id, display_name) VALUES ($1, 'Existing Custom Profile')",
+                first_user,
+            )
+            await connection.execute(PROFILE_BACKFILL.read_text(encoding="utf-8"))
+            await connection.execute("CREATE PUBLICATION supabase_realtime")
+            await connection.execute(MESSAGING_MIGRATION.read_text(encoding="utf-8"))
+
+            conversation_id = await connection.fetchval(
+                "INSERT INTO public.conversations (kind, created_by, direct_user_a, direct_user_b) "
+                "VALUES ('direct', $1, least($1::uuid, $2::uuid), "
+                "greatest($1::uuid, $2::uuid)) RETURNING id",
+                first_user,
+                second_user,
+            )
+            await connection.execute(
+                "INSERT INTO public.conversation_members (conversation_id, user_id) VALUES "
+                "($1, $2), ($1, $3)", conversation_id, first_user, second_user
+            )
+            message_id = await connection.fetchval(
+                "INSERT INTO public.messages (conversation_id, user_id, content) "
+                "VALUES ($1, $2, 'Private message') RETURNING id",
+                conversation_id,
+                first_user,
             )
             first_subject = await connection.fetchval(
                 "INSERT INTO public.subjects (user_id, name) VALUES ($1, 'First subject') "
@@ -132,6 +180,9 @@ def test_db():
                 "first_skill": skill_id,
                 "second_skill": second_skill_id,
                 "progress_id": progress_id,
+                "outsider_user": outsider_user,
+                "conversation_id": conversation_id,
+                "message_id": message_id,
             }
         finally:
             await connection.close()
@@ -159,16 +210,27 @@ def test_migration_installs_schema_indexes_triggers_and_rls(test_db):
             assert await connection.fetchval(
                 "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
                 "WHERE n.nspname='public' AND c.relkind='r' AND c.relname = ANY($1)",
-                ["profiles", "subjects", "assignments", "notes", "skills", "skill_progress", "ai_history"],
-            ) == 7
+                [
+                    "profiles",
+                    "subjects",
+                    "assignments",
+                    "notes",
+                    "skills",
+                    "skill_progress",
+                    "ai_history",
+                    "conversations",
+                    "conversation_members",
+                    "messages",
+                ],
+            ) == 10
             assert await connection.fetchval(
                 "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "
                 "WHERE n.nspname='public' AND c.relkind='r' AND c.relrowsecurity"
-            ) == 7
+            ) == 10
             assert await connection.fetchval(
                 "SELECT count(*) FROM pg_constraint c JOIN pg_namespace n "
                 "ON n.oid=c.connamespace WHERE n.nspname='public' AND c.contype='f'"
-            ) == 10
+            ) == 16
             assert await connection.fetchval(
                 "SELECT count(*) FROM pg_indexes WHERE schemaname='public'"
             ) >= 21
@@ -177,10 +239,15 @@ def test_migration_installs_schema_indexes_triggers_and_rls(test_db):
                 "JOIN pg_namespace n ON n.oid=c.relnamespace "
                 "WHERE NOT t.tgisinternal AND "
                 "(n.nspname='public' OR (n.nspname='auth' AND c.relname='users'))"
-            ) == 6
+            ) == 7
             assert await connection.fetchval(
                 "SELECT count(*) FROM pg_policies WHERE schemaname='public'"
-            ) == 12
+            ) == 19
+            assert await connection.fetchval(
+                "SELECT count(*) FROM pg_publication_tables "
+                "WHERE pubname='supabase_realtime' AND schemaname='public' "
+                "AND tablename='messages'"
+            ) == 1
         finally:
             await connection.close()
 
@@ -217,14 +284,53 @@ def test_signup_trigger_creates_profiles(test_db):
     async def inspect():
         connection = await asyncpg.connect(TEST_DATABASE_URL)
         try:
+            signup_user = uuid4()
+            await connection.execute(
+                "INSERT INTO auth.users (id, raw_user_meta_data) "
+                "VALUES ($1, '{\"display_name\": \"Signup Student\"}')",
+                signup_user,
+            )
             names = await connection.fetch(
                 "SELECT display_name FROM public.profiles ORDER BY display_name"
             )
-            assert [row["display_name"] for row in names] == ["Student One", "Student Two"]
+            assert [row["display_name"] for row in names] == [
+                "Existing Custom Profile",
+                "Signup Student",
+                "Student Three",
+                "Student Two",
+            ]
         finally:
             await connection.close()
 
     _run(inspect())
+
+
+def test_profile_backfill_creates_only_missing_profiles(test_db):
+    async def inspect():
+        connection = await asyncpg.connect(TEST_DATABASE_URL)
+        try:
+            return await connection.fetchval(
+                "SELECT count(*) FROM public.profiles WHERE id = ANY($1::uuid[])",
+                [test_db["first_user"], test_db["second_user"], test_db["outsider_user"]],
+            )
+        finally:
+            await connection.close()
+
+    assert _run(inspect()) == 3
+
+
+def test_profile_backfill_does_not_overwrite_existing_profile(test_db):
+    async def inspect():
+        connection = await asyncpg.connect(TEST_DATABASE_URL)
+        try:
+            return await connection.fetchval(
+                "SELECT display_name FROM public.profiles WHERE id = $1",
+                test_db["first_user"],
+            )
+        finally:
+            await connection.close()
+
+    assert _run(inspect()) == "Existing Custom Profile"
 
 
 def test_rls_returns_only_the_authenticated_students_records(test_db):
@@ -374,6 +480,192 @@ def test_authenticated_grants_preserve_append_only_boundaries(test_db):
                 "history_update": False,
                 "history_delete": True,
             }
+        finally:
+            await connection.close()
+
+    _run(inspect())
+
+
+def test_anon_has_no_table_or_rpc_privileges(test_db):
+    async def inspect():
+        connection = await asyncpg.connect(TEST_DATABASE_URL)
+        try:
+            for table in (
+                "profiles",
+                "subjects",
+                "assignments",
+                "notes",
+                "skills",
+                "skill_progress",
+                "ai_history",
+                "conversations",
+                "conversation_members",
+                "messages",
+            ):
+                for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE"):
+                    assert not await connection.fetchval(
+                        "SELECT has_table_privilege('anon'::name, $1::text, $2::text)",
+                        f"public.{table}",
+                        privilege,
+                    )
+
+            for function in (
+                "eduforge_is_conversation_member(uuid)",
+                "eduforge_is_conversation_owner(uuid)",
+                "eduforge_can_add_conversation_member(uuid,uuid)",
+                "eduforge_search_students(text,integer)",
+                "eduforge_validate_student_ids(uuid[])",
+                "eduforge_conversation_members(uuid)",
+            ):
+                assert not await connection.fetchval(
+                    "SELECT has_function_privilege('anon'::name, $1::regprocedure, 'EXECUTE')",
+                    f"public.{function}",
+                )
+        finally:
+            await connection.close()
+
+    _run(inspect())
+
+
+def test_conversation_rls_hides_private_messages_from_nonmembers(test_db):
+    async def visible_rows(connection):
+        conversations = await connection.fetch(
+            "SELECT id FROM public.conversations WHERE id = $1", test_db["conversation_id"]
+        )
+        messages = await connection.fetch(
+            "SELECT id, content FROM public.messages WHERE conversation_id = $1",
+            test_db["conversation_id"],
+        )
+        members = await connection.fetch(
+            "SELECT user_id FROM public.conversation_members WHERE conversation_id = $1",
+            test_db["conversation_id"],
+        )
+        return len(conversations), len(messages), len(members)
+
+    assert _run(_run_as_authenticated(test_db["first_user"], visible_rows)) == (1, 1, 2)
+    assert _run(_run_as_authenticated(test_db["second_user"], visible_rows)) == (1, 1, 2)
+    assert _run(_run_as_authenticated(test_db["outsider_user"], visible_rows)) == (0, 0, 0)
+
+
+def test_group_owner_can_add_members_but_regular_member_cannot(test_db):
+    async def create_group(connection):
+        assert await connection.fetchval(
+            "SELECT $1::uuid = auth.uid() AND "
+            "('group'::varchar(10) <> 'direct' OR "
+            "auth.uid() IN (NULL::uuid, NULL::uuid))",
+            test_db["first_user"],
+        )
+        conversation_id = await connection.fetchval(
+            "INSERT INTO public.conversations (kind, name, created_by) "
+            "VALUES ('group', 'Test Study Group', $1) RETURNING id",
+            test_db["first_user"],
+        )
+        await connection.execute(
+            "INSERT INTO public.conversation_members (conversation_id, user_id, role) "
+            "VALUES ($1, $2, 'owner')",
+            conversation_id,
+            test_db["first_user"],
+        )
+        await connection.execute(
+            "INSERT INTO public.conversation_members (conversation_id, user_id) "
+            "VALUES ($1, $2)",
+            conversation_id,
+            test_db["second_user"],
+        )
+        await connection.execute(
+            "INSERT INTO public.messages (conversation_id, user_id, content) "
+            "VALUES ($1, $2, 'Group message')",
+            conversation_id,
+            test_db["first_user"],
+        )
+        return conversation_id
+
+    group_id = _run(_run_as_authenticated(test_db["first_user"], create_group))
+
+    async def non_owner_adds_member(connection):
+        await connection.execute(
+            "INSERT INTO public.conversation_members (conversation_id, user_id) "
+            "VALUES ($1, $2)",
+            group_id,
+            test_db["outsider_user"],
+        )
+
+    with pytest.raises(asyncpg.InsufficientPrivilegeError):
+        _run(_run_as_authenticated(test_db["second_user"], non_owner_adds_member))
+
+    async def visible_group_rows(connection):
+        return (
+            await connection.fetchval(
+                "SELECT count(*) FROM public.conversations WHERE id = $1", group_id
+            ),
+            await connection.fetchval(
+                "SELECT count(*) FROM public.messages WHERE conversation_id = $1", group_id
+            ),
+        )
+
+    assert _run(_run_as_authenticated(test_db["first_user"], visible_group_rows)) == (1, 1)
+    assert _run(_run_as_authenticated(test_db["second_user"], visible_group_rows)) == (1, 1)
+    assert _run(_run_as_authenticated(test_db["outsider_user"], visible_group_rows)) == (0, 0)
+
+
+def test_direct_conversation_creator_can_create_and_add_both_members(test_db):
+    user_a, user_b = sorted((test_db["first_user"], test_db["outsider_user"]))
+
+    async def create_direct(connection):
+        conversation_id = await connection.fetchval(
+            "INSERT INTO public.conversations "
+            "(kind, created_by, direct_user_a, direct_user_b) "
+            "VALUES ('direct', $1, $2, $3) RETURNING id",
+            test_db["first_user"],
+            user_a,
+            user_b,
+        )
+        await connection.execute(
+            "INSERT INTO public.conversation_members (conversation_id, user_id) "
+            "VALUES ($1, $2), ($1, $3)",
+            conversation_id,
+            user_a,
+            user_b,
+        )
+        return conversation_id
+
+    direct_id = _run(_run_as_authenticated(test_db["first_user"], create_direct))
+
+    async def visible(connection):
+        return await connection.fetchval(
+            "SELECT count(*) FROM public.conversations WHERE id = $1", direct_id
+        )
+
+    assert _run(_run_as_authenticated(test_db["first_user"], visible)) == 1
+    assert _run(_run_as_authenticated(test_db["outsider_user"], visible)) == 1
+    assert _run(_run_as_authenticated(test_db["second_user"], visible)) == 0
+
+
+def test_membership_helper_checks_only_current_user(test_db):
+    async def inspect(connection):
+        is_current_member = await connection.fetchval(
+            "SELECT public.eduforge_is_conversation_member($1)", test_db["conversation_id"]
+        )
+        two_argument_overload_exists = await connection.fetchval(
+            "SELECT to_regprocedure('public.eduforge_is_conversation_member(uuid,uuid)') IS NOT NULL"
+        )
+        return is_current_member, two_argument_overload_exists
+
+    assert _run(_run_as_authenticated(test_db["first_user"], inspect)) == (True, False)
+    assert _run(_run_as_authenticated(test_db["outsider_user"], inspect)) == (False, False)
+
+
+def test_authenticated_messages_are_append_only(test_db):
+    async def inspect():
+        connection = await asyncpg.connect(TEST_DATABASE_URL)
+        try:
+            permissions = await connection.fetchrow(
+                "SELECT has_table_privilege('authenticated','public.messages','SELECT') AS sel, "
+                "has_table_privilege('authenticated','public.messages','INSERT') AS ins, "
+                "has_table_privilege('authenticated','public.messages','UPDATE') AS upd, "
+                "has_table_privilege('authenticated','public.messages','DELETE') AS del"
+            )
+            assert dict(permissions) == {"sel": True, "ins": True, "upd": False, "del": False}
         finally:
             await connection.close()
 
