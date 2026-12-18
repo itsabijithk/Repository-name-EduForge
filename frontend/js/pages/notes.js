@@ -12,7 +12,7 @@
     const subjectOpts = subjects
       .map(
         (s) =>
-          `<option value="${ui.escapeHtml(s.id)}" ${existing && existing.subjectId === s.id ? 'selected' : ''}>${ui.escapeHtml(s.code)} — ${ui.escapeHtml(s.name)}</option>`
+          `<option value="${ui.escapeHtml(s.id)}" ${existing && existing.subjectId === s.id ? 'selected' : ''}>${ui.escapeHtml(s.name)}</option>`
       )
       .join('');
 
@@ -27,7 +27,7 @@
           <div class="grid-2">
             <div class="form-group">
               <label class="form-label" for="note-subject">Subject</label>
-              <select id="note-subject" class="form-control">${subjectOpts || '<option value="sub_1">CS301</option>'}</select>
+              <select id="note-subject" class="form-control"><option value="">No subject</option>${subjectOpts}</select>
             </div>
             <div class="form-group">
               <label class="form-label" for="note-tags">Tags (comma separated)</label>
@@ -35,8 +35,8 @@
             </div>
           </div>
           <div class="form-group">
-            <label class="form-label" for="note-content">Note Content *</label>
-            <textarea id="note-content" class="form-control" style="min-height:160px;" placeholder="Write clear revision points..." required>${existing ? ui.escapeHtml(existing.content) : ''}</textarea>
+            <label class="form-label" for="note-content">Note Content</label>
+            <textarea id="note-content" class="form-control" style="min-height:160px;" placeholder="Write clear revision points...">${existing ? ui.escapeHtml(existing.content) : ''}</textarea>
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-ghost" id="cancel-note-btn">Cancel</button>
@@ -117,7 +117,7 @@
             (n) => `
           <article class="card card-interactive">
             <div class="flex justify-between items-center mb-2">
-              ${ui.renderBadge(n.subjectCode, 'indigo')}
+              ${ui.renderBadge(subjects.find((s) => s.id === n.subjectId)?.name || 'General', 'indigo')}
               <span class="text-xs text-muted">Updated ${ui.escapeHtml(n.updatedAt)}</span>
             </div>
             <h2 class="card-title mb-2">${ui.escapeHtml(n.title)}</h2>
@@ -167,7 +167,7 @@
       const subOptions = subjects
         .map(
           (s) =>
-            `<option value="${ui.escapeHtml(s.id)}" ${subjectFilter === s.id ? 'selected' : ''}>${ui.escapeHtml(s.code)} — ${ui.escapeHtml(s.name)}</option>`
+            `<option value="${ui.escapeHtml(s.id)}" ${subjectFilter === s.id ? 'selected' : ''}>${ui.escapeHtml(s.name)}</option>`
         )
         .join('');
 
@@ -207,7 +207,6 @@
     activePage: 'notes',
     title: 'Study Notes',
     subtitle: 'Organize lecture summaries, formulas, and revision sheets',
-    onDemoStateChange: loadNotes,
   });
 
   loadNotes();

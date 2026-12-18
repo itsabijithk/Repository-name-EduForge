@@ -1,33 +1,45 @@
-# EduForge Frontend
+# EduForge frontend
 
-Responsive HTML/CSS/JavaScript frontend for **EduForge**, built on the `frontend-development` branch with a centralized API service layer ready for FastAPI + Supabase integration.
+EduForge's frontend is a static HTML, CSS, and JavaScript application served directly by Vercel. It has no bundler or frontend package manifest. All API requests go through `js/api.js` to the existing FastAPI service; there is no mock-data fallback.
 
-## Pages Included
-- `index.html` — Landing page
-- `pages/login.html` — Student sign-in
-- `pages/register.html` — Student registration
-- `pages/dashboard.html` — Student Dashboard
-- `pages/subjects.html` — Subjects & Courses manager
-- `pages/assignments.html` — Assignments & Deadlines tracker
-- `pages/notes.html` — Study Notes manager
-- `pages/ai-study-room.html` — PingSpace AI Study Room (integrated chat history, subject context, mock & live PingSpace API)
-- `pages/skills.html` — Skill Tracker & milestones
-- `pages/analytics.html` — Progress Analytics
-- `pages/settings.html` — Profile, theme, and FastAPI backend connector
+## V1 pages
 
-## Local Preview
-Serve the `frontend/` directory over HTTP:
+- `index.html` — public landing page
+- `pages/login.html` and `pages/register.html` — email/password authentication
+- `pages/dashboard.html` — account-backed counts, assignments, and subjects
+- `pages/subjects.html` — subject CRUD
+- `pages/assignments.html` — assignment CRUD and status updates
+- `pages/notes.html` — note CRUD
+- `pages/skills.html` — skill records and append-only progress snapshots
+- `pages/settings.html` — profile display name, tab-scoped theme, and API health check
+- `pages/ai-study-room.html` — explicit unavailable state until the frontend has a verified integration with the existing AI API
+- `pages/analytics.html` — explicit unavailable state; the current API has no analytics overview endpoint
+
+## Local preview
+
+From the repository root, serve the frontend directory:
 
 ```powershell
-cd Repository-name-EduForge\frontend
+Set-Location .\frontend
 python -m http.server 5500
 ```
 
-Then open `http://127.0.0.1:5500/index.html`.
+Open `http://127.0.0.1:5500/index.html`. Run the FastAPI service separately at `http://127.0.0.1:8000`. Configure that exact frontend origin in backend `CORS_ALLOWED_ORIGINS`.
 
-## Connecting to FastAPI & PingSpace Backends
-All API calls live in `js/api.js` and read endpoints from `js/config.js`:
-1. **EduForge FastAPI**: Set `USE_MOCK: false` and `BASE_URL: 'http://127.0.0.1:8000'` in `js/config.js` (or toggle in **Settings** for the current session).
-2. **PingSpace AI**: Set `USE_MOCK_AI: false` and `PINGSPACE_BASE_URL: 'http://127.0.0.1:5000'` in `js/config.js` (or via the **PingSpace API** button inside `AI Study Room`).
-3. Ensure CORS is enabled on the backend servers for your frontend origin.
-4. No permanent local storage (`localStorage` / IndexedDB) or separate frontend database is used.
+The default API base is localhost during local development and the EduForge Render service on the hosted frontend. `window.EDUFORGE_API_BASE` can override the default if a script sets it before `js/config.js` loads. Hosted overrides must use HTTPS and cannot target localhost or a loopback address; invalid production overrides fail during configuration instead of silently sending requests to a developer machine. Vercel does not inject runtime environment variables into this static application; there is no Vercel environment variable currently consumed by the frontend.
+
+## Authentication and browser state
+
+Registration and login use email/password. Email confirmation remains enabled: after registration, users confirm the email and then sign in. The backend returns rotated refresh tokens from `/auth/refresh`; the browser keeps access and refresh tokens in tab-scoped `sessionStorage` and clears them after a successful `/auth/logout`. Passwords are sent only to the backend Auth routes and are not persisted by the frontend.
+
+Because browser JavaScript can read `sessionStorage`, protect the application against cross-site scripting and serve it only over HTTPS in production. No token is stored in `localStorage` or embedded in frontend source.
+
+## Tests and checks
+
+Run the frontend's dependency-free tests from the repository root:
+
+```powershell
+node --test frontend/tests/*.test.cjs
+```
+
+The static site is served as-is; do not add a build system to deploy it.
