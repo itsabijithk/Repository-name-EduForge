@@ -2,7 +2,7 @@
 
 import json
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from core.config import get_settings
@@ -32,14 +32,7 @@ class _NoRedirectHandler(HTTPRedirectHandler):
         return None
 
 
-def _auth_request(
-    path: str,
-    payload: dict,
-    *,
-    method: str = "POST",
-    access_token: str | None = None,
-    allow_empty: bool = False,
-) -> dict:
+def _auth_request(path: str, payload: dict) -> dict:
     settings = get_settings()
     if not settings.supabase_url or not settings.supabase_auth_api_key:
         raise SupabaseAuthConfigurationError
@@ -66,19 +59,15 @@ def _auth_request(
     ):
         raise SupabaseAuthConfigurationError
 
-    headers = {
-        "apikey": settings.supabase_auth_api_key,
-        "Accept": "application/json",
-        "Content-Type": "application/json",
-    }
-    if access_token:
-        headers["Authorization"] = f"Bearer {access_token}"
-
     request = Request(
         f"{settings.supabase_url}/auth/v1/{path}",
-        data=json.dumps(payload).encode("utf-8") if payload is not None else None,
-        headers=headers,
-        method=method,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "apikey": settings.supabase_auth_api_key,
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+        },
+        method="POST",
     )
 
     try:
@@ -92,8 +81,6 @@ def _auth_request(
 
     if len(raw_response) > MAX_AUTH_RESPONSE_BYTES:
         raise SupabaseAuthUnavailable
-    if not raw_response and allow_empty:
-        return {}
     try:
         response_payload = json.loads(raw_response)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -104,13 +91,8 @@ def _auth_request(
 
 
 def signup(email: str, password: str, user_metadata: dict) -> dict:
-    settings = get_settings()
-    redirect_url = getattr(settings, "auth_redirect_url", "")
-    path = "signup"
-    if redirect_url:
-        path += "?" + urlencode({"redirect_to": redirect_url})
     return _auth_request(
-        path,
+        "signup",
         {"email": email, "password": password, "data": user_metadata},
     )
 
@@ -118,29 +100,4 @@ def signup(email: str, password: str, user_metadata: dict) -> dict:
 def login(email: str, password: str) -> dict:
     return _auth_request(
         "token?grant_type=password", {"email": email, "password": password}
-    )
-
-
-def refresh(refresh_token: str) -> dict:
-    return _auth_request(
-        "token?grant_type=refresh_token", {"refresh_token": refresh_token}
-    )
-
-
-def recover(email: str) -> dict:
-    settings = get_settings()
-    redirect_url = getattr(settings, "auth_redirect_url", "")
-    if not redirect_url:
-        raise SupabaseAuthConfigurationError
-    path = "recover?" + urlencode({"redirect_to": redirect_url})
-    return _auth_request(path, {"email": email})
-
-
-def logout(access_token: str) -> dict:
-    return _auth_request("logout", {}, access_token=access_token, allow_empty=True)
-
-
-def update_password(access_token: str, password: str) -> dict:
-    return _auth_request(
-        "user", {"password": password}, method="PUT", access_token=access_token
     )

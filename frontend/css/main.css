@@ -10,20 +10,6 @@ html {
   scroll-behavior: smooth;
 }
 
-html.ef-auth-pending body { visibility: visible; }
-html.ef-auth-pending body::before {
-  content: "Checking your EduForge session…";
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  display: grid;
-  place-items: center;
-  background: var(--bg-body);
-  color: var(--text-secondary);
-  font: 500 0.95rem var(--font-sans);
-}
-html.ef-auth-pending body > * { visibility: hidden; }
-
 body {
   margin: 0;
   background: radial-gradient(ellipse at 80% 0%, #17264a 0%, transparent 35%), var(--bg-body);
@@ -366,6 +352,17 @@ img, svg { display: block; max-width: 100%; }
   background: var(--orange);
 }
 .status-dot.online { background: var(--green); box-shadow: 0 0 8px rgba(69, 214, 160, 0.7); }
+.status-dot.mock { background: var(--cyan); box-shadow: 0 0 8px rgba(57, 215, 242, 0.65); }
+
+.demo-state-select {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  padding: 7px 10px;
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
 /* Dashboard Hero Welcome Banner */
 .welcome-banner {
   border: 1px solid #2b4c7b;
@@ -578,6 +575,7 @@ img, svg { display: block; max-width: 100%; }
   height: 100%;
   border-radius: 20px;
   background: linear-gradient(90deg, var(--blue), var(--cyan));
+  transition: width 320ms ease;
 }
 
 .progress-fill.emerald { background: linear-gradient(90deg, #45d6a0, #39d7f2); }
@@ -741,21 +739,6 @@ img, svg { display: block; max-width: 100%; }
   color: var(--text-primary);
 }
 
-.password-input-wrap { position: relative; }
-.password-input-wrap .form-control { padding-right: 4.5rem; }
-.password-toggle {
-  position: absolute;
-  top: 50%;
-  right: 0.65rem;
-  transform: translateY(-50%);
-  border: 0;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-.password-toggle:hover { color: var(--text-primary); }
-
 .form-control:focus {
   outline: none;
   border-color: var(--border-focus);
@@ -853,6 +836,132 @@ textarea.form-control { min-height: 110px; resize: vertical; }
 .bar-value { font-size: 11px; color: var(--text-secondary); font-weight: 600; }
 .bar-label { font-size: 10.5px; color: var(--text-muted); }
 
+/* Floating PingSpace / EduForge AI Chat Widget */
+.chat-launch {
+  position: fixed;
+  right: 26px;
+  bottom: 24px;
+  width: 58px;
+  height: 58px;
+  border: 0;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #5b8cff, #36d3ed);
+  box-shadow: 0 12px 35px rgba(39, 96, 183, 0.45);
+  color: #071324;
+  font-size: 24px;
+  font-weight: 800;
+  z-index: 60;
+}
+
+.chat-drawer {
+  position: fixed;
+  right: 26px;
+  bottom: 94px;
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  height: 480px;
+  max-height: calc(100vh - 126px);
+  background: var(--bg-surface);
+  border: 1px solid #365178;
+  border-radius: 20px;
+  box-shadow: 0 25px 80px rgba(0, 0, 0, 0.6);
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+  z-index: 60;
+}
+
+.chat-drawer.open { display: flex; }
+
+.chat-head {
+  padding: 15px 16px;
+  background: linear-gradient(120deg, #203d70, #29265a);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #ffffff;
+}
+
+.bot-avatar {
+  width: 35px;
+  height: 35px;
+  border-radius: 12px;
+  background: #67d9ed;
+  color: #0b1b2b;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.chat-head strong { display: block; font-size: 13px; }
+.chat-head small { color: #b8c9e9; font-size: 10.5px; }
+.chat-close { margin-left: auto; border: 0; background: transparent; color: #fff; font-size: 21px; }
+
+.chat-messages {
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.chat-bubble {
+  max-width: 88%;
+  padding: 10px 13px;
+  border-radius: 13px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.chat-bubble.bot {
+  background: #1c2b43;
+  color: #dce8fb;
+  border-bottom-left-radius: 4px;
+  align-self: flex-start;
+}
+
+.chat-bubble.user {
+  background: #416fd1;
+  color: #ffffff;
+  align-self: flex-end;
+  border-bottom-right-radius: 4px;
+}
+
+[data-theme="light"] .chat-bubble.bot {
+  background: #eef2ff;
+  color: #1e293b;
+}
+
+.chat-form {
+  padding: 12px;
+  border-top: 1px solid var(--border-default);
+  display: flex;
+  gap: 8px;
+}
+
+.chat-form input {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg-input);
+  border: 1px solid var(--border-default);
+  border-radius: 11px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+}
+
+.chat-form button {
+  border: 0;
+  background: var(--blue);
+  color: #fff;
+  border-radius: 10px;
+  padding: 0 14px;
+  font-weight: 700;
+}
+
 /* Loading, Empty, Error, Modal, Toast */
 .skeleton {
   background: linear-gradient(90deg, var(--bg-surface-elevated) 25%, var(--bg-surface-hover) 50%, var(--bg-surface-elevated) 75%);
@@ -915,10 +1024,8 @@ textarea.form-control { min-height: 110px; resize: vertical; }
 
 .alert-banner.error { background: rgba(255, 107, 139, 0.12); border-color: rgba(255, 107, 139, 0.35); color: #ffc2cf; }
 .alert-banner.info { background: rgba(57, 215, 242, 0.1); border-color: rgba(57, 215, 242, 0.3); color: #bae6fd; }
-.alert-banner.success { background: rgba(65, 210, 139, 0.12); border-color: rgba(65, 210, 139, 0.35); color: #a7f3d0; }
 [data-theme="light"] .alert-banner.error { color: #be123c; }
 [data-theme="light"] .alert-banner.info { color: #0369a1; }
-[data-theme="light"] .alert-banner.success { color: #047857; }
 
 .toast-container {
   position: fixed;
@@ -934,7 +1041,7 @@ textarea.form-control { min-height: 110px; resize: vertical; }
 .toast {
   background: var(--bg-surface-elevated);
   border: 1px solid var(--border-default);
-  border: 1px solid var(--border-default);
+  border-left: 4px solid var(--cyan);
   border-radius: 12px;
   padding: 12px 14px;
   box-shadow: var(--shadow-md);
@@ -945,8 +1052,8 @@ textarea.form-control { min-height: 110px; resize: vertical; }
   font-size: 13px;
 }
 
-.toast.success { border-color: rgba(69, 214, 160, 0.45); }
-.toast.error { border-color: rgba(244, 63, 94, 0.45); }
+.toast.success { border-left-color: var(--green); }
+.toast.error { border-left-color: var(--ef-rose); }
 
 .modal-overlay {
   position: fixed;

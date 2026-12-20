@@ -22,7 +22,7 @@
           Welcome back to your academic command center.
         </h2>
         <p class="text-muted mt-2" style="max-width:420px;">
-          Organize your subjects, assignments, study notes, and skill progress in one account-backed workspace.
+          Track semester coursework, organize revision notes, monitor technical skill goals, and prepare for AI study sessions.
         </p>
       </div>
       <div class="card">
@@ -38,30 +38,27 @@
       <div class="auth-card">
         <div class="flex items-center justify-between mb-3">
           <a href="../index.html" class="text-sm text-muted">&larr; Back to Home</a>
-          <span class="badge badge-neutral">Secure sign-in</span>
+          <span class="badge badge-neutral">Mock Ready</span>
         </div>
         <h1 style="font-size:1.55rem;font-weight:800;">Sign in to EduForge</h1>
-        <p class="text-sm text-muted mt-1 mb-4">Sign in with the email and password for your EduForge account.</p>
+        <p class="text-sm text-muted mt-1 mb-4">Enter your student credentials or use the instant demo account.</p>
 
         <div id="auth-alert" class="alert-banner error hidden" role="alert"></div>
 
         <form id="login-form" novalidate>
           <div class="form-group">
             <label class="form-label" for="login-email">Student Email</label>
-            <input type="email" id="login-email" class="form-control" placeholder="student@example.edu" autocomplete="email" required />
+            <input type="email" id="login-email" class="form-control" placeholder="aarav.sharma@eduforge.edu" required />
           </div>
 
           <div class="form-group">
             <label class="form-label" for="login-password">Password</label>
-            <div class="password-input-wrap">
-              <input type="password" id="login-password" class="form-control" placeholder="Enter your password" autocomplete="current-password" required />
-              <button type="button" class="password-toggle" data-password-toggle="login-password" aria-pressed="false">Show</button>
-            </div>
+            <input type="password" id="login-password" class="form-control" placeholder="Enter your password" required />
           </div>
 
           <div class="flex justify-between items-center mb-3 text-xs">
-            <span></span>
-            <button type="button" id="forgot-password-btn" class="btn btn-ghost btn-sm">Forgot password?</button>
+            <button type="button" id="fill-demo-btn" class="btn btn-ghost btn-sm" style="padding-left:0;">Use Demo Credentials</button>
+            <a href="dashboard.html" style="color:var(--ef-cyan);">Skip to Dashboard Demo</a>
           </div>
 
           <button type="submit" id="login-submit-btn" class="btn btn-primary" style="width:100%;">
@@ -69,33 +66,15 @@
           </button>
         </form>
 
-        <form id="password-reset-form" class="hidden" novalidate>
-          <div class="form-group">
-            <label class="form-label" for="reset-new-password">New password</label>
-            <div class="password-input-wrap">
-              <input type="password" id="reset-new-password" class="form-control" minlength="6" required autocomplete="new-password" />
-              <button type="button" class="password-toggle" data-password-toggle="reset-new-password" aria-pressed="false">Show</button>
-            </div>
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="reset-confirm-password">Confirm new password</label>
-            <div class="password-input-wrap">
-              <input type="password" id="reset-confirm-password" class="form-control" minlength="6" required autocomplete="new-password" />
-              <button type="button" class="password-toggle" data-password-toggle="reset-confirm-password" aria-pressed="false">Show</button>
-            </div>
-          </div>
-          <button type="submit" id="reset-password-submit-btn" class="btn btn-primary" style="width:100%;">Save new password</button>
-          <button type="button" id="reset-password-cancel-btn" class="btn btn-ghost mt-3" style="width:100%;">Back to sign in</button>
-        </form>
-
         <p class="text-sm text-muted mt-4" style="text-align:center;">
-          New to EduForge? <a href="register.html" data-auth-next style="color:var(--ef-cyan);font-weight:600;">Create a student account</a>
+          New to EduForge? <a href="register.html" style="color:var(--ef-cyan);font-weight:600;">Create a student account</a>
         </p>
       </div>
     </main>
   </div>
 
   <script src="../js/config.js"></script>
+  <script src="../js/mockData.js"></script>
   <script src="../js/api.js"></script>
   <script src="../js/components.js"></script>
   <script src="../js/pages/auth.js"></script>

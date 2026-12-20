@@ -1,24 +1,19 @@
 # EduForge backend API reference
 
-All data routes require `Authorization: Bearer <Supabase access token>`. JWT issuer, audience, signature, expiration, and authenticated role are verified by the backend. Data requests run as the PostgreSQL `authenticated` role with the verified subject set transaction-locally; queries also constrain results to that subject. This release performs no schema changes and expects the existing baseline schema; this document does not verify the current state of the hosted production database.
+All data routes require `Authorization: Bearer <Supabase access token>`. JWT issuer, audience, signature, expiration, and authenticated role are verified by the backend. Data requests run as the PostgreSQL `authenticated` role with the verified subject set transaction-locally; queries also constrain results to that subject. The production migration is still pending, so database-backed routes are not ready for deployment against Supabase yet.
 
-Interactive OpenAPI documentation is available at `/docs` when the service is running. Responses use JSON except successful deletes and logout, which return `204 No Content`. The existing production database migrations are already applied; this release does not apply or require a new migration. Academic profile schema work is excluded from this release.
+Interactive OpenAPI documentation is available at `/docs` when the service is running. Responses use JSON except successful deletes, which return `204 No Content`.
 
-For browser-based frontend calls from another origin, configure exact allowed origins in backend `CORS_ALLOWED_ORIGINS`. Credentialed CORS is enabled for those exact origins, with `Authorization` and `Content-Type` headers and the API's required methods. Wildcard origins are rejected. The frontend currently sends bearer tokens and includes credentials on cross-origin requests.
+For browser-based frontend calls from another origin, configure exact allowed origins in backend `CORS_ALLOWED_ORIGINS`. The API does not enable wildcard origins or credential cookies.
 
 ## Authentication
 
 | Method | Path | Behavior |
 | --- | --- | --- |
-| POST | `/auth/register` | Create a Supabase Auth user from `{ "fullName": "...", "email": "...", "password": "..." }` |
+| POST | `/auth/register` | Create a Supabase Auth user from `{ "fullName": "...", "email": "...", "password": "...", "program": "...", "semester": "...", "selectedSubjects": [{ "code": "...", "name": "..." }] }` |
 | POST | `/auth/login` | Exchange `{ "email": "...", "password": "..." }` for a Supabase access token |
-| POST | `/auth/refresh` | Exchange `{ "refresh_token": "..." }` for rotated access and refresh tokens |
-| GET | `/auth/me` | Validate the bearer token and return the authenticated subject ID |
-| POST | `/auth/logout` | Revoke the current Supabase session using its bearer token |
-| POST | `/auth/password-reset` | Request a reset email; returns a generic response to avoid account enumeration |
-| POST | `/auth/password-reset/complete` | Set a new password using `{ "access_token": "...", "password": "..." }` from the recovery link |
 
-`fullName`, `email`, and `password` are required for registration. Registration maps `fullName` to Supabase `user_metadata.display_name`, which the existing signup trigger uses to create `profiles.display_name`; it does not accept or persist academic registration fields. The API requires `SUPABASE_URL` and `SUPABASE_AUTH_API_KEY` (a publishable or legacy anon key); service-role credentials are not used. `AUTH_REDIRECT_URL` is the allowed HTTPS return URL used for signup confirmation and password recovery links. With email confirmation enabled, registration returns HTTP 201 with `email_confirmation_required: true` and no access or refresh token; the user must confirm their email and then sign in. If confirmation is disabled in Supabase, signup returns an authenticated session. Login returns 401 for invalid credentials and tokens on success. The browser retains tokens in tab-scoped `sessionStorage`; refresh rotates both tokens. Confirmation and recovery delivery depend on the existing Supabase email provider; SMTP settings are not changed by this release.
+`fullName`, `email`, and `password` are required for registration; the other fields are optional. Registration maps `fullName` to Supabase `user_metadata.display_name`, which the existing signup trigger uses to create `profiles.display_name`. Program, semester, and selected subject code/name values remain in Auth user metadata; they do not change the relational schema. The API requires `SUPABASE_URL` and `SUPABASE_AUTH_API_KEY` (a publishable or legacy anon key); service-role credentials are not used. If email confirmation is enabled, registration returns HTTP 201 with `email_confirmation_required: true` and no access token; the user must confirm their email and then sign in. Otherwise the response includes an access token and user summary. Login returns 401 for invalid credentials and a bearer access token on success.
 
 ## Profiles
 
@@ -27,9 +22,7 @@ For browser-based frontend calls from another origin, configure exact allowed or
 | GET | `/profiles/me` | Read the caller's profile |
 | PATCH | `/profiles/me` | Update `display_name` (up to 120 characters) and/or HTTP(S) `avatar_url` |
 
-New profiles are expected to be created by the existing Supabase Auth signup trigger. These routes require the existing `profiles` table and trigger; this release does not install or change them. Students cannot delete profile rows directly, because that would orphan the Supabase Auth identity; account deletion should use the Supabase Auth account-deletion flow.
-
-The frontend settings page uses `/profiles/me`; it updates only `display_name`. Email changes remain in Supabase Auth, and academic preferences or notification settings are not persisted by this release.
+New profiles are created by the Supabase Auth signup trigger in the migration. Students cannot delete profile rows directly, because that would orphan the Supabase Auth identity; account deletion should use the Supabase Auth account-deletion flow.
 
 ## Subjects
 
@@ -91,9 +84,7 @@ Skill descriptions are limited to 20,000 characters. Progress snapshots are appe
 | GET | `/ai/history` | List caller's history; optional `task_type`, `limit` (1–100), and `offset` |
 | DELETE | `/ai/history/{history_id}` | Delete one caller-owned history entry |
 
-AI content is transmitted to the configured OpenAI-compatible provider and stored in RLS-protected `ai_history`. Configure `AI_API_KEY` and `AI_MODEL` on the backend only. The backend does not return provider error bodies or follow redirects with the key. The V1 frontend does not use these routes and shows an explicit unavailable state until its AI integration is verified.
-
-There is no `/analytics/overview` endpoint in the current API. The V1 frontend does not display generated study-hour charts, streaks, focus distributions, or subject-mastery statistics.
+AI content is transmitted to the configured OpenAI-compatible provider and stored in RLS-protected `ai_history`. Configure `AI_API_KEY` and `AI_MODEL` on the backend only. The backend does not return provider error bodies or follow redirects with the key.
 
 ## Error responses
 

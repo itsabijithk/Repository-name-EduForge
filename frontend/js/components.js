@@ -1,5 +1,8 @@
 /**
- * EduForge reusable UI components and navigation shell.
+ * EduForge Reusable UI Components, Navigation Shell & Floating AI Assistant
+ * -------------------------------------------------------------------------
+ * Matches the target EduForge interface with workspace sidebar, companion card,
+ * topbar search + avatar, floating PingSpace AI widget, and UI state helpers.
  */
 (function (global) {
   const ICONS = {
@@ -21,7 +24,9 @@
     { id: 'subjects', label: 'My Subjects', href: 'subjects.html', icon: 'subjects' },
     { id: 'assignments', label: 'Assignments', href: 'assignments.html', icon: 'assignments' },
     { id: 'notes', label: 'Study Notes', href: 'notes.html', icon: 'notes' },
+    { id: 'ai-study-room', label: 'AI Study Room', href: 'ai-study-room.html', icon: 'ai', pill: 'PingSpace' },
     { id: 'skills', label: 'Skill Tracker', href: 'skills.html', icon: 'skills' },
+    { id: 'analytics', label: 'Progress', href: 'analytics.html', icon: 'analytics' },
     { id: 'settings', label: 'Settings', href: 'settings.html', icon: 'settings' },
   ];
 
@@ -158,12 +163,99 @@
     `;
   }
 
-  function renderAppShell({ activePage, title, subtitle, eyebrow = 'STUDENT WORKSPACE', actionHtml = '', onGlobalSearch }) {
-    const user = (global.EDUFORGE_SESSION && global.EDUFORGE_SESSION.user) || {
-      fullName: 'Student',
-      initials: 'ST',
-      email: '',
+  function ensureFloatingChatWidget(user) {
+    if (document.getElementById('ef-floating-chat-launch')) return;
+
+    const firstName = (user.fullName || 'Student').split(' ')[0];
+    const launchBtn = document.createElement('button');
+    launchBtn.id = 'ef-floating-chat-launch';
+    launchBtn.className = 'chat-launch';
+    launchBtn.setAttribute('aria-label', 'Open EduForge AI chat');
+    launchBtn.textContent = '✦';
+
+    const panel = document.createElement('section');
+    panel.id = 'ef-floating-chat-panel';
+    panel.className = 'chat-drawer';
+    panel.innerHTML = `
+      <div class="chat-head">
+        <div class="bot-avatar">✦</div>
+        <div>
+          <strong>EduForge AI · PingSpace</strong>
+          <small>Study assistant · Connected to session</small>
+        </div>
+        <button type="button" class="chat-close" id="ef-floating-chat-close" aria-label="Close AI chat">×</button>
+      </div>
+      <div class="chat-messages" id="ef-floating-messages">
+        <div class="chat-bubble bot">Hey ${escapeHtml(firstName)}! 👋 I'm your PingSpace-powered EduForge assistant. Ask me to explain a topic, summarize notes, or create revision questions.</div>
+      </div>
+      <form class="chat-form" id="ef-floating-chat-form">
+        <input id="ef-floating-chat-input" placeholder="Ask a study question..." autocomplete="off" />
+        <button type="submit">Send</button>
+      </form>
+    `;
+
+    document.body.appendChild(launchBtn);
+    document.body.appendChild(panel);
+
+    let floatConvId = null;
+
+    const addBubble = (text, kind) => {
+      const box = document.getElementById('ef-floating-messages');
+      const div = document.createElement('div');
+      div.className = `chat-bubble ${kind}`;
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
     };
+
+    const toggleChat = () => {
+      panel.classList.toggle('open');
+      if (panel.classList.contains('open')) {
+        document.getElementById('ef-floating-chat-input').focus();
+      }
+    };
+
+    launchBtn.addEventListener('click', toggleChat);
+    document.getElementById('ef-floating-chat-close').addEventListener('click', () => panel.classList.remove('open'));
+
+    document.getElementById('ef-floating-chat-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('ef-floating-chat-input');
+      const prompt = input.value.trim();
+      if (!prompt) return;
+      input.value = '';
+      addBubble(prompt, 'user');
+
+      try {
+        if (!floatConvId) {
+          const created = await global.EduForgeApi.ai.createConversation();
+          floatConvId = created.conversation._id;
+        }
+        const res = await global.EduForgeApi.ai.sendMessage(floatConvId, prompt);
+        addBubble(res.assistantMessage.content, 'bot');
+      } catch (err) {
+        addBubble(err.message || 'Unable to reach PingSpace AI right now.', 'bot');
+      }
+    });
+
+    global.EduForgeOpenFloatingChat = (prefillPrompt = '') => {
+      panel.classList.add('open');
+      const input = document.getElementById('ef-floating-chat-input');
+      if (prefillPrompt) input.value = prefillPrompt;
+      input.focus();
+    };
+  }
+
+  function renderAppShell({ activePage, title, subtitle, eyebrow = 'STUDENT WORKSPACE', actionHtml = '', onDemoStateChange, onGlobalSearch }) {
+    const user =
+      (global.EDUFORGE_SESSION && global.EDUFORGE_SESSION.user) ||
+      (global.EDUFORGE_MOCK_STORE && global.EDUFORGE_MOCK_STORE.data.user) || {
+        fullName: 'Aarav Sharma',
+        initials: 'AS',
+        semester: 'Semester 5',
+      };
+    const isMock = global.EDUFORGE_CONFIG ? global.EDUFORGE_CONFIG.USE_MOCK : true;
+    const currentDemoState = global.EDUFORGE_SESSION ? global.EDUFORGE_SESSION.demoState : 'normal';
 
     const navHtml = `
       <div>
@@ -197,14 +289,15 @@
         </a>
         <nav aria-label="Main navigation">${navHtml}</nav>
         <div class="side-companion">
-          <span class="companion-eyebrow">YOUR WORKSPACE</span>
-          <strong>Learn. Organize. Grow.</strong>
-          <p>Keep your subjects, assignments, notes, and skills together.</p>
+          <span class="companion-eyebrow">✦ YOUR STUDY COMPANION</span>
+          <strong>Make every day count.</strong>
+          <p>Small steps today. Bigger goals tomorrow.</p>
+          <button type="button" id="companion-ask-ai-btn" class="mini-btn" style="width:100%;">Ask EduForge AI ↗</button>
         </div>
         <div class="sidebar-user-bar">
           <div style="min-width:0;">
             <div style="font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(user.fullName)}</div>
-            <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(user.email || 'Student account')}</div>
+            <div style="font-size:11px;color:var(--text-muted);">${escapeHtml(user.semester || 'Student')}</div>
           </div>
           <button type="button" id="sidebar-signout-btn" class="btn btn-ghost btn-sm" style="padding:5px 9px;">Sign out</button>
         </div>
@@ -221,31 +314,57 @@
           </div>
         </div>
         <div class="topbar-actions">
-          ${typeof onGlobalSearch === 'function' ? '<input type="search" id="workspace-search-input" class="search-input" placeholder="⌕  Search your workspace" />' : ''}
-          <span class="status-chip" id="api-status-chip">FastAPI workspace</span>
+          <input type="search" id="workspace-search-input" class="search-input" placeholder="⌕  Search your workspace" />
+          <span class="status-chip" id="api-status-chip" title="Centralized API Layer Status">
+            <span class="status-dot ${isMock ? 'mock' : 'online'}"></span>
+            <span>${isMock ? 'Mock API' : 'FastAPI Live'}</span>
+          </span>
+          <label class="sr-only" for="demo-state-select">Demo UI State</label>
+          <select id="demo-state-select" class="demo-state-select" title="Preview UI States">
+            <option value="normal" ${currentDemoState === 'normal' ? 'selected' : ''}>State: Normal</option>
+            <option value="loading" ${currentDemoState === 'loading' ? 'selected' : ''}>State: Loading</option>
+            <option value="empty" ${currentDemoState === 'empty' ? 'selected' : ''}>State: Empty</option>
+            <option value="error" ${currentDemoState === 'error' ? 'selected' : ''}>State: Error</option>
+          </select>
           ${actionHtml}
           <a href="settings.html" class="avatar-circle" title="${escapeHtml(user.fullName)}">${escapeHtml(user.initials || 'ST')}</a>
         </div>
       `;
     }
 
+    if (activePage !== 'ai-study-room') {
+      ensureFloatingChatWidget(user);
+    }
+
+    const companionBtn = document.getElementById('companion-ask-ai-btn');
+    if (companionBtn) {
+      companionBtn.addEventListener('click', () => {
+        if (typeof global.EduForgeOpenFloatingChat === 'function') {
+          global.EduForgeOpenFloatingChat();
+        } else {
+          window.location.href = 'ai-study-room.html';
+        }
+      });
+    }
+
     const signOutBtn = document.getElementById('sidebar-signout-btn');
     if (signOutBtn) {
       signOutBtn.addEventListener('click', async () => {
-        signOutBtn.disabled = true;
         if (global.EduForgeApi && global.EduForgeApi.auth) {
-          try {
-            await global.EduForgeApi.auth.logout();
-            window.location.assign('login.html');
-          } catch (error) {
-            if (error.status === 401) {
-              global.EDUFORGE_SESSION.clearSession();
-              window.location.assign('login.html');
-              return;
-            }
-            signOutBtn.disabled = false;
-            showToast(error.message || 'Sign out failed. Please try again.', 'error');
-          }
+          await global.EduForgeApi.auth.logout();
+        }
+        window.location.href = 'login.html';
+      });
+    }
+
+    const stateSelect = document.getElementById('demo-state-select');
+    if (stateSelect) {
+      stateSelect.addEventListener('change', (e) => {
+        if (global.EDUFORGE_SESSION) {
+          global.EDUFORGE_SESSION.demoState = e.target.value;
+        }
+        if (typeof onDemoStateChange === 'function') {
+          onDemoStateChange(e.target.value);
         }
       });
     }
