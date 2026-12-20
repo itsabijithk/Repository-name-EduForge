@@ -38,31 +38,6 @@ def _parse_cors_origins(raw_value: str) -> list[str]:
     return list(dict.fromkeys(origins))
 
 
-def _parse_auth_redirect_url(raw_value: str) -> str:
-    redirect_url = raw_value.strip()
-    if not redirect_url:
-        return ""
-    try:
-        parsed = urlsplit(redirect_url)
-        _ = parsed.port
-    except ValueError as exc:
-        raise ValueError("AUTH_REDIRECT_URL must be an allowed absolute URL") from exc
-    is_local_http = parsed.scheme == "http" and parsed.hostname in {
-        "localhost",
-        "127.0.0.1",
-        "::1",
-    }
-    if (
-        not parsed.hostname
-        or not (parsed.scheme == "https" or is_local_http)
-        or parsed.username
-        or parsed.password
-        or parsed.fragment
-    ):
-        raise ValueError("AUTH_REDIRECT_URL must use HTTPS (HTTP is allowed only on localhost)")
-    return redirect_url
-
-
 class Settings:
     """Environment-backed application settings. Secrets must stay server-side."""
 
@@ -77,9 +52,6 @@ class Settings:
         self.database_pool_mode = os.getenv("DATABASE_POOL_MODE", "session").lower()
         self.supabase_url = os.getenv("SUPABASE_URL", "").rstrip("/")
         self.supabase_auth_api_key = os.getenv("SUPABASE_AUTH_API_KEY", "")
-        self.auth_redirect_url = _parse_auth_redirect_url(
-            os.getenv("AUTH_REDIRECT_URL", "")
-        )
         self.supabase_jwt_secret = os.getenv("SUPABASE_JWT_SECRET", "")
         self.supabase_jwks_url = os.getenv("SUPABASE_JWKS_URL", "")
         self.ai_api_key = os.getenv("AI_API_KEY", "")

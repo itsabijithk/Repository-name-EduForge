@@ -17,50 +17,48 @@ from routes.profiles import router as profiles_router
 from routes.skills import router as skills_router
 from routes.subjects import router as subjects_router
 
-def create_app(settings_override=None) -> FastAPI:
-    """Build the FastAPI app with exact-origin, credentialed browser CORS."""
-    settings = settings_override or get_settings()
+settings = get_settings()
 
-    @asynccontextmanager
-    async def lifespan(_: FastAPI):
-        yield
-        await close_database()
 
-    application = FastAPI(
-        title=settings.app_name,
-        version=settings.app_version,
-        description="Academic and skill management API for EduForge.",
-        lifespan=lifespan,
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    yield
+    await close_database()
+
+
+app = FastAPI(
+    title=settings.app_name,
+    version=settings.app_version,
+    description="Academic and skill management API for EduForge.",
+    lifespan=lifespan,
+)
+
+if settings.cors_allowed_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_allowed_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
     )
 
-    if settings.cors_allowed_origins:
-        application.add_middleware(
-            CORSMiddleware,
-            allow_origins=settings.cors_allowed_origins,
-            allow_credentials=True,
-            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-            allow_headers=["Authorization", "Content-Type"],
-        )
-
-    @application.exception_handler(SQLAlchemyError)
-    async def database_error_handler(_: Request, _exc: SQLAlchemyError):
-        """Return a generic database failure without exposing SQL or driver details."""
-        return JSONResponse(status_code=503, content={"detail": "Database unavailable"})
-
-    @application.get("/")
-    def root():
-        return {"message": "EduForge backend is running"}
-
-    application.include_router(health_router)
-    application.include_router(auth_router)
-    application.include_router(profiles_router)
-    application.include_router(subjects_router)
-    application.include_router(assignments_router)
-    application.include_router(notes_router)
-    application.include_router(skills_router)
-    application.include_router(dashboard_router)
-    application.include_router(ai_router)
-    return application
+@app.exception_handler(SQLAlchemyError)
+async def database_error_handler(_: Request, _exc: SQLAlchemyError):
+    """Return a generic database failure without exposing SQL or driver details."""
+    return JSONResponse(status_code=503, content={"detail": "Database unavailable"})
 
 
-app = create_app()
+@app.get("/")
+def root():
+    return {"message": "EduForge backend is running"}
+
+
+app.include_router(health_router)
+app.include_router(auth_router)
+app.include_router(profiles_router)
+app.include_router(subjects_router)
+app.include_router(assignments_router)
+app.include_router(notes_router)
+app.include_router(skills_router)
+app.include_router(dashboard_router)
+app.include_router(ai_router)

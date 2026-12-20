@@ -12,7 +12,7 @@
 
   function openCreateModal() {
     const subjectOpts = subjects
-      .map((s) => `<option value="${ui.escapeHtml(s.id)}">${ui.escapeHtml(s.name)}</option>`)
+      .map((s) => `<option value="${ui.escapeHtml(s.id)}">${ui.escapeHtml(s.code)} — ${ui.escapeHtml(s.name)}</option>`)
       .join('');
 
     ui.openModal({
@@ -26,11 +26,11 @@
           <div class="grid-2">
             <div class="form-group">
               <label class="form-label" for="asg-subject">Subject</label>
-              <select id="asg-subject" class="form-control"><option value="">No subject</option>${subjectOpts}</select>
+              <select id="asg-subject" class="form-control">${subjectOpts || '<option value="sub_1">CS301</option>'}</select>
             </div>
             <div class="form-group">
-              <label class="form-label" for="asg-due">Due Date</label>
-              <input id="asg-due" type="date" class="form-control" />
+              <label class="form-label" for="asg-due">Due Date *</label>
+              <input id="asg-due" type="date" class="form-control" value="2026-12-18" required />
             </div>
           </div>
           <div class="grid-2">
@@ -41,6 +41,10 @@
                 <option value="medium" selected>Medium</option>
                 <option value="low">Low</option>
               </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="asg-hours">Estimated Hours</label>
+              <input id="asg-hours" type="number" step="0.5" min="0.5" value="2.5" class="form-control" />
             </div>
           </div>
           <div class="form-group">
@@ -66,6 +70,7 @@
               subjectId: document.getElementById('asg-subject').value,
               dueDate: document.getElementById('asg-due').value,
               priority: document.getElementById('asg-priority').value,
+              estimatedHours: document.getElementById('asg-hours').value,
               notes: document.getElementById('asg-notes').value,
             });
             ui.closeModal();
@@ -83,10 +88,9 @@
 
   function renderTable() {
     const filtered = assignments.filter((a) => {
-      const matchStatus = statusFilter === 'all' || (statusFilter === 'overdue' ? a.isOverdue : a.status === statusFilter);
+      const matchStatus = statusFilter === 'all' || a.status === statusFilter;
       const q = searchQuery.toLowerCase();
-      const subject = subjects.find((s) => s.id === a.subjectId);
-      const matchSearch = !q || a.title.toLowerCase().includes(q) || (subject && subject.name.toLowerCase().includes(q));
+      const matchSearch = !q || a.title.toLowerCase().includes(q) || a.subjectCode.toLowerCase().includes(q);
       return matchStatus && matchSearch;
     });
 
@@ -129,13 +133,14 @@
                   <div style="font-weight:600;">${ui.escapeHtml(a.title)}</div>
                   <div class="text-xs text-muted">${ui.escapeHtml(a.notes)}</div>
                 </td>
-                <td>${ui.escapeHtml(subjects.find((s) => s.id === a.subjectId)?.name || '—')}</td>
-                <td>${ui.escapeHtml(a.dueDate || 'No due date')}</td>
+                <td>${ui.renderBadge(a.subjectCode, 'cyan')}</td>
+                <td>${ui.escapeHtml(a.dueDate)}</td>
                 <td>${ui.renderBadge(a.priority.toUpperCase(), priorityMap[a.priority] || 'neutral')}</td>
                 <td>
-                  <select class="form-control status-select" data-id="${ui.escapeHtml(a.id)}" aria-label="Change assignment status">
+                  <select class="demo-state-select status-select" data-id="${ui.escapeHtml(a.id)}" aria-label="Change assignment status">
                     <option value="pending" ${a.status === 'pending' ? 'selected' : ''}>Pending</option>
                     <option value="in_progress" ${a.status === 'in_progress' ? 'selected' : ''}>In Progress</option>
+                    <option value="overdue" ${a.status === 'overdue' ? 'selected' : ''}>Overdue</option>
                     <option value="completed" ${a.status === 'completed' ? 'selected' : ''}>Completed</option>
                   </select>
                 </td>
@@ -186,7 +191,7 @@
       assignments = asgList;
       subjects = subList;
 
-      const countBy = (st) => st === 'overdue' ? assignments.filter((a) => a.isOverdue).length : assignments.filter((a) => a.status === st).length;
+      const countBy = (st) => assignments.filter((a) => a.status === st).length;
 
       root.innerHTML = `
         <div class="grid-4 mb-4">
@@ -235,6 +240,7 @@
     activePage: 'assignments',
     title: 'Assignments & Deadlines',
     subtitle: 'Track due dates, priorities, and completion status',
+    onDemoStateChange: loadAssignments,
   });
 
   loadAssignments();

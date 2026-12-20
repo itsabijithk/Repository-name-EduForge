@@ -2,25 +2,34 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from fastapi.security import HTTPAuthorizationCredentials
 
-from core.auth import AuthenticatedUser, bearer_scheme, get_current_user
 from core.supabase_auth import (
     SupabaseAuthConfigurationError,
     SupabaseAuthRejected,
     SupabaseAuthUnavailable,
-    logout as supabase_logout,
     login as supabase_login,
-    recover as supabase_recover,
-    refresh as supabase_refresh,
     signup as supabase_signup,
-    update_password as supabase_update_password,
 )
 
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+class RegistrationSubject(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    code: str = Field(min_length=1, max_length=12)
+    name: str = Field(min_length=1, max_length=120)
+
+    @field_validator("code", "name")
+    @classmethod
+    def strip_subject_values(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Subject values cannot be blank")
+        return value
 
 
 class RegistrationRequest(BaseModel):
@@ -29,6 +38,11 @@ class RegistrationRequest(BaseModel):
     full_name: str = Field(alias="fullName", min_length=1, max_length=120)
     email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=6, max_length=128)
+    program: str | None = Field(default=None, max_length=120)
+    semester: str | None = Field(default=None, max_length=60)
+    selected_subjects: list[RegistrationSubject] = Field(
+        default_factory=list, alias="selectedSubjects", max_length=50
+    )
 
     @field_validator("full_name")
     @classmethod
@@ -37,6 +51,13 @@ class RegistrationRequest(BaseModel):
         if not value:
             raise ValueError("Full name is required")
         return value
+
+    @field_validator("program", "semester")
+    @classmethod
+    def strip_optional_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return value.strip() or None
 
     @field_validator("email")
     @classmethod
@@ -62,47 +83,18 @@ class LoginRequest(BaseModel):
         return value
 
 
-class RefreshRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    refresh_token: str = Field(min_length=1, max_length=8192)
-
-
-class PasswordResetRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    email: str = Field(min_length=3, max_length=320)
-
-    @field_validator("email")
-    @classmethod
-    def normalize_email(cls, value: str) -> str:
-        value = value.strip().lower()
-        if "@" not in value or any(character.isspace() for character in value):
-            raise ValueError("Enter a valid email address")
-        return value
-
-
-class PasswordResetCompleteRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    access_token: str = Field(min_length=1, max_length=8192)
-    password: str = Field(min_length=6, max_length=128)
-
-
-class AuthMeResponse(BaseModel):
-    id: UUID
-
-
 class AuthenticatedUserResponse(BaseModel):
     id: UUID
     email: str
     fullName: str
     initials: str
+    program: str | None = None
+    semester: str | None = None
+    selectedSubjects: list[RegistrationSubject] = Field(default_factory=list)
 
 
 class AuthResponse(BaseModel):
     access_token: str | None = None
-    refresh_token: str | None = None
     token_type: str | None = None
     user: AuthenticatedUserResponse
     email_confirmation_required: bool = False
@@ -160,6 +152,9 @@ def _auth_response(payload: dict, *, allow_confirmation: bool) -> AuthResponse:
             email=email,
             fullName=full_name,
             initials=initials,
+            program=metadata.get("program"),
+            semester=metadata.get("semester"),
+            selectedSubjects=metadata.get("selected_subjects") or [],
         )
     except (TypeError, ValueError) as exc:
         raise HTTPException(
@@ -181,15 +176,8 @@ def _auth_response(payload: dict, *, allow_confirmation: bool) -> AuthResponse:
             status_code=502, detail="Supabase Auth returned an invalid response"
         )
 
-    refresh_token = payload.get("refresh_token")
-    if refresh_token is not None and not isinstance(refresh_token, str):
-        raise HTTPException(
-            status_code=502, detail="Supabase Auth returned an invalid response"
-        )
-
     return AuthResponse(
         access_token=access_token,
-        refresh_token=refresh_token,
         token_type=token_type or ("bearer" if access_token else None),
         user=user,
         email_confirmation_required=allow_confirmation and not access_token,
@@ -207,6 +195,14 @@ def register(payload: RegistrationRequest) -> AuthResponse:
         raise HTTPException(status_code=422, detail="Full name is required.")
 
     metadata = {"display_name": full_name}
+    if payload.program:
+        metadata["program"] = payload.program
+    if payload.semester:
+        metadata["semester"] = payload.semester
+    if payload.selected_subjects:
+        metadata["selected_subjects"] = [
+            subject.model_dump() for subject in payload.selected_subjects
+        ]
 
     try:
         auth_payload = supabase_signup(payload.email, payload.password, metadata)
@@ -230,70 +226,3 @@ def authenticate(payload: LoginRequest) -> AuthResponse:
     ) as exc:
         _raise_auth_error(exc, is_login=True)
     return _auth_response(auth_payload, allow_confirmation=False)
-
-
-@router.post("/refresh", response_model=AuthResponse)
-def refresh_session(payload: RefreshRequest) -> AuthResponse:
-    try:
-        auth_payload = supabase_refresh(payload.refresh_token)
-    except (
-        SupabaseAuthConfigurationError,
-        SupabaseAuthRejected,
-        SupabaseAuthUnavailable,
-    ) as exc:
-        _raise_auth_error(exc, is_login=True)
-    return _auth_response(auth_payload, allow_confirmation=False)
-
-
-@router.get("/me", response_model=AuthMeResponse)
-def current_user(user: AuthenticatedUser = Depends(get_current_user)) -> AuthMeResponse:
-    return AuthMeResponse(id=user.id)
-
-
-@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def sign_out(
-    _user: AuthenticatedUser = Depends(get_current_user),
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-) -> None:
-    if credentials is None:
-        raise HTTPException(status_code=401, detail="Authentication is required")
-    try:
-        supabase_logout(credentials.credentials)
-    except (
-        SupabaseAuthConfigurationError,
-        SupabaseAuthRejected,
-        SupabaseAuthUnavailable,
-    ) as exc:
-        _raise_auth_error(exc)
-
-
-@router.post("/password-reset", status_code=status.HTTP_202_ACCEPTED)
-def request_password_reset(payload: PasswordResetRequest) -> dict[str, str]:
-    try:
-        supabase_recover(payload.email)
-    except SupabaseAuthRejected as exc:
-        if exc.status_code == 429:
-            raise HTTPException(
-                status_code=429,
-                detail="Too many password reset requests; try again later.",
-            ) from exc
-        if exc.status_code < 500:
-            # Keep account existence private, including provider responses for unknown users.
-            return {"message": "If an account exists, a reset email will be sent."}
-        _raise_auth_error(exc)
-    except (SupabaseAuthConfigurationError, SupabaseAuthUnavailable) as exc:
-        _raise_auth_error(exc)
-    return {"message": "If an account exists, a reset email will be sent."}
-
-
-@router.post("/password-reset/complete")
-def complete_password_reset(payload: PasswordResetCompleteRequest) -> dict[str, bool]:
-    try:
-        supabase_update_password(payload.access_token, payload.password)
-    except (
-        SupabaseAuthConfigurationError,
-        SupabaseAuthRejected,
-        SupabaseAuthUnavailable,
-    ) as exc:
-        _raise_auth_error(exc, is_login=True)
-    return {"ok": True}

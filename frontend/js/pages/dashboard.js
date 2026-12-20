@@ -6,10 +6,11 @@
   let currentSearch = '';
   let cachedSummary = null;
 
+  const weekdayLabel = () =>
+    new Date().toLocaleDateString('en-US', { weekday: 'long' }).toUpperCase();
 
   const tagForAssignment = (a) => {
-    if (a.isOverdue) return ui.renderBadge('Overdue', 'rose');
-    if (a.priority === 'high') return ui.renderBadge('High priority', 'amber');
+    if (a.status === 'overdue' || a.priority === 'high') return ui.renderBadge('Due soon', 'amber');
     if (a.status === 'in_progress') return ui.renderBadge('In progress', 'indigo');
     if (a.status === 'completed') return ui.renderBadge('Done', 'emerald');
     return ui.renderBadge('Study', 'cyan');
@@ -24,7 +25,7 @@
       root.innerHTML = ui.renderEmptyState({
         title: 'Your dashboard is currently empty',
         description:
-          'Create a subject, assignment, note, or skill to start organizing your work.',
+          'Add your semester subjects and assignments, or switch State back to Normal to explore sample student data.',
         actionLabel: 'Add First Subject',
         actionId: 'dash-empty-cta',
       });
@@ -37,27 +38,29 @@
     const q = currentSearch.trim().toLowerCase();
 
     const filteredTasks = data.upcomingAssignments.filter(
-      (a) => !q || a.title.toLowerCase().includes(q)
+      (a) => !q || a.title.toLowerCase().includes(q) || a.subjectCode.toLowerCase().includes(q)
     );
     const filteredSubjects = data.subjects.filter(
-      (s) => !q || s.name.toLowerCase().includes(q)
+      (s) => !q || s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q)
     );
 
+    const maxHours = Math.max(...(data.weeklyStudyHours || []).map((d) => d.hours), 1);
+    const firstSubjectName = (data.subjects[0] && data.subjects[0].name) || 'Database Normalization';
 
     root.innerHTML = `
       <section class="welcome-banner">
         <div>
-          <div class="date">YOUR PERSONAL DASHBOARD</div>
+          <div class="date">${weekdayLabel()} · YOUR PERSONAL DASHBOARD</div>
           <h3>Welcome back, ${ui.escapeHtml(firstName)} <span style="color:#7ce5ff;">✦</span></h3>
-          <p>Your subjects and academic tasks in one place.</p>
+          <p>Ready to make progress on your goals today? (${ui.escapeHtml(data.user.program)} · ${ui.escapeHtml(data.user.semester)})</p>
         </div>
-        <a href="subjects.html" class="btn btn-primary">Manage subjects</a>
+        <button type="button" id="welcome-chat-btn" class="btn btn-primary">Chat with AI assistant ↗</button>
       </section>
 
       <section class="grid-4 mb-4" aria-label="Key academic metrics">
         <div class="stat-card">
           <div class="flex justify-between items-center">
-            <span class="stat-label">Subjects</span>
+            <span class="stat-label">Active subjects</span>
             <span class="stat-icon">▤</span>
           </div>
           <div class="stat-value">${String(data.stats.subjectsCount).padStart(2, '0')}</div>
@@ -66,7 +69,7 @@
 
         <div class="stat-card">
           <div class="flex justify-between items-center">
-            <span class="stat-label">Open assignments</span>
+            <span class="stat-label">Pending tasks</span>
             <span class="stat-icon" style="color:#ffc878;">✓</span>
           </div>
           <div class="stat-value" id="dash-pending-count">${String(data.stats.pendingAssignments).padStart(2, '0')}</div>
@@ -75,20 +78,20 @@
 
         <div class="stat-card">
           <div class="flex justify-between items-center">
-            <span class="stat-label">Study notes</span>
+            <span class="stat-label">Study hours</span>
             <span class="stat-icon" style="color:#bd9cff;">◷</span>
           </div>
-          <div class="stat-value">${data.stats.notesCount}</div>
-          <div class="stat-meta">Saved notes</div>
+          <div class="stat-value">${data.stats.weeklyStudyHoursTotal ?? 31.0} <small style="font-size:13px;color:var(--text-secondary);">hrs</small></div>
+          <div class="stat-meta">This week</div>
         </div>
 
         <div class="stat-card">
           <div class="flex justify-between items-center">
-            <span class="stat-label">Skills</span>
+            <span class="stat-label">Study streak</span>
             <span class="stat-icon" style="color:#ffb36d;">✦</span>
           </div>
-          <div class="stat-value">${data.stats.skillsCount}</div>
-          <div class="stat-meta">Tracked skills</div>
+          <div class="stat-value">${data.user.streakDays || 1} <small style="font-size:13px;color:var(--text-secondary);">days</small></div>
+          <div class="stat-meta">Build your momentum</div>
         </div>
       </section>
 
@@ -96,7 +99,7 @@
         <div>
           <section class="card mb-4">
             <div class="card-header">
-              <h2 class="card-title">Upcoming assignments</h2>
+              <h2 class="card-title">Today's focus</h2>
               <a href="assignments.html" style="font-size:12px;color:var(--cyan);">View all tasks →</a>
             </div>
             <div id="dash-focus-list">
@@ -112,7 +115,7 @@
                           </button>
                           <div class="task-info">
                             <span class="task-title">${ui.escapeHtml(a.title)}</span>
-                            <span class="task-sub">${ui.escapeHtml(a.dueDate || 'No due date')}</span>
+                            <span class="task-sub">${ui.escapeHtml(a.subjectCode)} · Due ${ui.escapeHtml(a.dueDate)} · ${a.estimatedHours}h</span>
                           </div>
                           ${tagForAssignment(a)}
                         </div>`;
@@ -122,12 +125,32 @@
               }
             </div>
           </section>
+
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Weekly study activity</h2>
+              ${ui.renderBadge('This week', 'cyan')}
+            </div>
+            <div class="bar-chart" role="img" aria-label="Weekly study hours bar chart">
+              ${(data.weeklyStudyHours || [])
+                .map((d) => {
+                  const pct = Math.max(18, Math.round((d.hours / maxHours) * 100));
+                  return `
+                    <div class="bar-col">
+                      <span class="bar-value">${d.hours}h</span>
+                      <div class="bar-rect" style="height:${pct}%;" title="${d.day}: ${d.hours} hrs"></div>
+                      <span class="bar-label">${ui.escapeHtml(d.day.toUpperCase())}</span>
+                    </div>`;
+                })
+                .join('')}
+            </div>
+          </section>
         </div>
 
         <div>
           <section class="card mb-4">
             <div class="card-header">
-              <h2 class="card-title">Your subjects</h2>
+              <h2 class="card-title">Subject progress</h2>
               <a href="subjects.html" style="font-size:12px;color:var(--cyan);">Details →</a>
             </div>
             ${
@@ -137,7 +160,8 @@
                       (s) => `
                   <div class="progress-row">
                     <span class="subject-label" title="${ui.escapeHtml(s.name)}">${ui.escapeHtml(s.name)}</span>
-                    <span class="text-xs text-muted">${ui.escapeHtml(s.description || '')}</span>
+                    ${ui.renderProgressBar(s.progress, s.color === 'emerald' ? 'emerald' : s.color === 'amber' ? 'amber' : s.color === 'violet' ? 'violet' : '')}
+                    <span class="text-xs text-muted" style="width:34px;text-align:right;">${s.progress}%</span>
                   </div>`
                     )
                     .join('')
@@ -145,20 +169,56 @@
             }
           </section>
 
+          <section class="card mb-4">
+            <div class="card-header">
+              <h2 class="card-title">AI study suggestion</h2>
+              <span style="color:#b5a6ff;font-size:13px;font-weight:700;">✦ PingSpace</span>
+            </div>
+            <div class="ai-suggestion-box">
+              <div class="ai-label">YOUR NEXT SMART MOVE</div>
+              <p>Try a 25-minute focused session on ${ui.escapeHtml(firstSubjectName)}, then test yourself with 5 quick revision questions.</p>
+              <button type="button" id="dash-ai-suggest-btn" class="mini-btn" style="background:transparent;border-color:#7770c8;color:#d8d2ff;">Start with AI →</button>
+            </div>
+          </section>
+
           <section class="card">
             <div class="card-header">
               <h2 class="card-title">Quick access</h2>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-              <a href="subjects.html" class="mini-btn">▤ Manage subjects</a>
-              <a href="notes.html" class="mini-btn">＋ Study notes</a>
-              <a href="assignments.html" class="mini-btn">＋ Assignments</a>
-              <a href="skills.html" class="mini-btn">◈ Skills</a>
+              <button type="button" id="qa-ask-ai" class="mini-btn">✦ Ask AI</button>
+              <a href="notes.html" class="mini-btn">＋ Add note</a>
+              <a href="assignments.html" class="mini-btn">＋ Assignment</a>
+              <a href="skills.html" class="mini-btn">◈ Add skill</a>
             </div>
           </section>
         </div>
       </div>
     `;
+
+    const openAiFn = () => {
+      if (typeof window.EduForgeOpenFloatingChat === 'function') {
+        window.EduForgeOpenFloatingChat();
+      } else {
+        window.location.href = 'ai-study-room.html';
+      }
+    };
+
+    const welcomeBtn = document.getElementById('welcome-chat-btn');
+    const qaAiBtn = document.getElementById('qa-ask-ai');
+    const suggestBtn = document.getElementById('dash-ai-suggest-btn');
+
+    if (welcomeBtn) welcomeBtn.addEventListener('click', openAiFn);
+    if (qaAiBtn) qaAiBtn.addEventListener('click', openAiFn);
+    if (suggestBtn) {
+      suggestBtn.addEventListener('click', () => {
+        if (typeof window.EduForgeOpenFloatingChat === 'function') {
+          window.EduForgeOpenFloatingChat(`Help me revise ${firstSubjectName} with 5 quick questions.`);
+        } else {
+          window.location.href = 'ai-study-room.html';
+        }
+      });
+    }
 
     root.querySelectorAll('.task-check').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -200,6 +260,7 @@
     activePage: 'dashboard',
     eyebrow: 'STUDENT WORKSPACE',
     title: 'Your learning, in one place.',
+    onDemoStateChange: loadDashboard,
     onGlobalSearch: (q) => {
       currentSearch = q;
       if (cachedSummary) renderDashboardView(cachedSummary);
