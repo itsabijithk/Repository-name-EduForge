@@ -1,186 +1,225 @@
 (function () {
   const { auth } = window.EduForgeApi;
-  const { showToast, escapeHtml } = window.EduForgeUI;
+  const { showToast } = window.EduForgeUI;
 
   const alertBox = document.getElementById('auth-alert');
-  const showError = (msg) => {
+  const showMessage = (message, type = 'error') => {
     if (!alertBox) return;
-    alertBox.textContent = msg;
-    alertBox.classList.remove('hidden');
+    alertBox.textContent = message;
+    alertBox.classList.remove('hidden', 'error', 'info', 'success');
+    alertBox.classList.add(type);
   };
-  const clearError = () => {
+  const clearMessage = () => {
     if (!alertBox) return;
     alertBox.classList.add('hidden');
     alertBox.textContent = '';
   };
 
+  function authDestination() {
+    const requested = new URLSearchParams(window.location.search).get('next');
+    if (!requested) return 'dashboard.html';
+    try {
+      const target = new URL(requested, window.location.origin);
+      if (
+        target.origin === window.location.origin &&
+        target.pathname.startsWith('/pages/') &&
+        !/\/pages\/(?:login|register)\.html$/.test(target.pathname)
+      ) {
+        return `${target.pathname}${target.search}${target.hash}`;
+      }
+    } catch (_) {
+      // Fall back to the dashboard for malformed or external redirect targets.
+    }
+    return 'dashboard.html';
+  }
+
+  const nextDestination = new URLSearchParams(window.location.search).get('next');
+  if (nextDestination) {
+    document.querySelectorAll('[data-auth-next]').forEach((link) => {
+      link.href = `${link.getAttribute('href')}?next=${encodeURIComponent(nextDestination)}`;
+    });
+  }
+
+  document.querySelectorAll('[data-password-toggle]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const input = document.getElementById(button.dataset.passwordToggle);
+      if (!input) return;
+      const visible = input.type === 'password';
+      input.type = visible ? 'text' : 'password';
+      button.textContent = visible ? 'Hide' : 'Show';
+      button.setAttribute('aria-pressed', String(visible));
+    });
+  });
+
   const loginForm = document.getElementById('login-form');
   if (loginForm) {
     const emailInput = document.getElementById('login-email');
     const passInput = document.getElementById('login-password');
-    const fillBtn = document.getElementById('fill-demo-btn');
     const submitBtn = document.getElementById('login-submit-btn');
+    const forgotBtn = document.getElementById('forgot-password-btn');
+    const resetForm = document.getElementById('password-reset-form');
+    const resetSubmit = document.getElementById('reset-password-submit-btn');
+    let loginPending = false;
+    let resetPending = false;
+    let recoveryAccessToken = null;
 
-    if (fillBtn) {
-      fillBtn.addEventListener('click', () => {
-        emailInput.value = 'aarav.sharma@eduforge.edu';
-        passInput.value = 'eduforge2026';
-        clearError();
-        showToast('Demo student credentials filled.', 'info');
-      });
-    }
-
-    loginForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      clearError();
+    loginForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (loginPending) return;
+      clearMessage();
       const email = emailInput.value.trim();
       const password = passInput.value;
-
-      if (!email || !email.includes('@')) {
-        showError('Please enter a valid student email address.');
+      if (!emailInput.validity.valid || !email) {
+        showMessage('Please enter a valid email address.');
         return;
       }
-      if (!password || password.length < 4) {
-        showError('Password must be at least 4 characters.');
+      if (!password || password.length < 6) {
+        showMessage('Password must be at least 6 characters.');
         return;
       }
 
+      loginPending = true;
       submitBtn.disabled = true;
-      submitBtn.innerHTML = '<span class="spinner"></span> Signing in...';
-
+      submitBtn.textContent = 'Signing in…';
       try {
         await auth.login({ email, password });
-        showToast('Signed in successfully! Redirecting to dashboard...', 'success');
-        setTimeout(() => {
-          window.location.href = 'dashboard.html';
-        }, 450);
-      } catch (err) {
-        showError(err.message || 'Sign in failed. Please check your credentials.');
+        showToast('Signed in successfully. Opening your dashboard…', 'success');
+        window.location.assign(authDestination());
+      } catch (error) {
+        showMessage(error.message || 'Sign in failed. Please check your credentials.');
+      } finally {
+        loginPending = false;
         submitBtn.disabled = false;
         submitBtn.textContent = 'Sign In';
       }
     });
+
+    if (forgotBtn) {
+      forgotBtn.addEventListener('click', async () => {
+        if (forgotBtn.disabled) return;
+        clearMessage();
+        const email = emailInput.value.trim();
+        if (!emailInput.validity.valid || !email) {
+          showMessage('Enter your email address first to request a password reset.');
+          emailInput.focus();
+          return;
+        }
+        forgotBtn.disabled = true;
+        try {
+          await auth.requestPasswordReset(email);
+          showMessage('If an account exists for that email, a password reset link will be sent.', 'info');
+        } catch (error) {
+          showMessage(error.message || 'Unable to request a password reset right now.');
+        } finally {
+          forgotBtn.disabled = false;
+        }
+      });
+    }
+
+    const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const authType = params.get('type');
+    const fragmentToken = params.get('access_token');
+    if (authType === 'recovery' && fragmentToken) {
+      recoveryAccessToken = fragmentToken;
+      loginForm.classList.add('hidden');
+      if (resetForm) resetForm.classList.remove('hidden');
+      showMessage('Choose a new password for your account.', 'info');
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    } else if (authType === 'signup' || authType === 'email') {
+      showMessage('If you completed email confirmation, sign in to continue. Otherwise, use the latest confirmation email.', 'info');
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
+
+    if (resetForm) {
+      resetForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (resetPending) return;
+        clearMessage();
+        const password = document.getElementById('reset-new-password').value;
+        const confirmation = document.getElementById('reset-confirm-password').value;
+        if (!recoveryAccessToken) {
+          showMessage('This password reset link is invalid or expired. Request a new link.');
+          return;
+        }
+        if (password.length < 6) {
+          showMessage('Password must be at least 6 characters.');
+          return;
+        }
+        if (password !== confirmation) {
+          showMessage('The passwords do not match.');
+          return;
+        }
+
+        resetPending = true;
+        resetSubmit.disabled = true;
+        resetSubmit.textContent = 'Saving…';
+        try {
+          await auth.completePasswordReset(recoveryAccessToken, password);
+          recoveryAccessToken = null;
+          resetForm.reset();
+          resetForm.classList.add('hidden');
+          loginForm.classList.remove('hidden');
+          showMessage('Password updated. Sign in with your new password.', 'success');
+        } catch (error) {
+          showMessage(error.message || 'Unable to update the password. Request a new reset link.');
+        } finally {
+          resetPending = false;
+          resetSubmit.disabled = false;
+          resetSubmit.textContent = 'Save new password';
+        }
+      });
+      const cancelReset = document.getElementById('reset-password-cancel-btn');
+      if (cancelReset) {
+        cancelReset.addEventListener('click', () => {
+          recoveryAccessToken = null;
+          resetForm.reset();
+          resetForm.classList.add('hidden');
+          loginForm.classList.remove('hidden');
+          clearMessage();
+        });
+      }
+    }
   }
 
   const registerForm = document.getElementById('register-form');
   if (registerForm) {
     const submitBtn = document.getElementById('register-submit-btn');
-    const pickerEl = document.getElementById('reg-subject-picker');
-    const countEl = document.getElementById('reg-subject-count');
-    const customInput = document.getElementById('reg-custom-subject');
-    const addSubjectBtn = document.getElementById('reg-add-subject-btn');
-
-    const catalog = Array.isArray(window.EDUFORGE_SUBJECT_CATALOG)
-      ? window.EDUFORGE_SUBJECT_CATALOG.map((s) => ({ ...s }))
-      : [];
-    const selectedIds = new Set(catalog.slice(0, 3).map((s) => s.id));
-
-    function renderSubjectPicker() {
-      if (!pickerEl) return;
-      pickerEl.innerHTML = catalog
-        .map((s) => {
-          const checked = selectedIds.has(s.id);
-          return `
-            <label class="subject-chip-option ${checked ? 'selected' : ''}">
-              <input type="checkbox" value="${escapeHtml(s.id)}" ${checked ? 'checked' : ''} />
-              <span>
-                <strong>${escapeHtml(s.code)}</strong><br/>
-                <span class="text-xs text-muted">${escapeHtml(s.name)}</span>
-              </span>
-            </label>`;
-        })
-        .join('');
-
-      if (countEl) countEl.textContent = `${selectedIds.size} selected`;
-
-      pickerEl.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
-        cb.addEventListener('change', () => {
-          if (cb.checked) selectedIds.add(cb.value);
-          else selectedIds.delete(cb.value);
-          renderSubjectPicker();
-        });
-      });
-    }
-
-    if (addSubjectBtn && customInput) {
-      addSubjectBtn.addEventListener('click', () => {
-        const raw = customInput.value.trim();
-        if (!raw) return;
-        const parts = raw.split(/\s+/);
-        const hasCode = parts.length > 1 && /^[A-Za-z]{2,5}\d{2,4}$/.test(parts[0]);
-        const code = hasCode ? parts[0].toUpperCase() : `SUB${catalog.length + 1}`;
-        const name = hasCode ? parts.slice(1).join(' ') : raw;
-        const newSubject = {
-          id: `sub_custom_${Date.now()}`,
-          code,
-          name,
-          instructor: 'Faculty TBA',
-          credits: 3,
-          schedule: 'Schedule TBA',
-          progress: 0,
-          gradeTarget: 'A',
-          color: 'cyan',
-          description: 'Added during student registration.',
-        };
-        catalog.push(newSubject);
-        selectedIds.add(newSubject.id);
-        customInput.value = '';
-        renderSubjectPicker();
-      });
-    }
-
-    renderSubjectPicker();
-
-    registerForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      clearError();
+    let registrationPending = false;
+    let registrationComplete = false;
+    registerForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (registrationPending || registrationComplete) return;
+      clearMessage();
       const fullName = document.getElementById('reg-name').value.trim();
-      const email = document.getElementById('reg-email').value.trim();
-      const program = document.getElementById('reg-program').value.trim();
-      const semester = document.getElementById('reg-semester').value;
+      const emailInput = document.getElementById('reg-email');
+      const email = emailInput.value.trim();
       const password = document.getElementById('reg-password').value;
-      const selectedSubjects = catalog.filter((s) => selectedIds.has(s.id));
+      const confirmation = document.getElementById('reg-confirm-password').value;
 
-      if (!fullName) {
-        showError('Full name is required.');
-        return;
-      }
-      if (!email || !email.includes('@')) {
-        showError('Please enter a valid email address.');
-        return;
-      }
-      if (!selectedSubjects.length) {
-        showError('Please select at least one subject to set up your dashboard.');
-        return;
-      }
-      if (!password || password.length < 6) {
-        showError('Password must be at least 6 characters.');
-        return;
-      }
+      if (!fullName) return showMessage('Full name is required.');
+      if (!emailInput.validity.valid || !email) return showMessage('Please enter a valid email address.');
+      if (!password || password.length < 6) return showMessage('Password must be at least 6 characters.');
+      if (password !== confirmation) return showMessage('The passwords do not match.');
 
+      registrationPending = true;
       submitBtn.disabled = true;
-      submitBtn.innerHTML = '<span class="spinner"></span> Creating account...';
-
+      submitBtn.textContent = 'Creating account…';
       try {
-        const result = await auth.register({ fullName, email, program, semester, password, selectedSubjects });
+        const result = await auth.register({ fullName, email, password });
         if (result.email_confirmation_required) {
-          showError('Account created. Check your email to confirm it, then sign in.');
-          alertBox.classList.remove('error');
-          alertBox.classList.add('info');
-          submitBtn.disabled = false;
-          submitBtn.textContent = 'Create Account';
+          registrationComplete = true;
+          showMessage('Account created. Check your email to confirm it, then sign in.', 'info');
+          submitBtn.textContent = 'Confirmation email requested';
           return;
         }
-        showToast(`Welcome, ${fullName}! Opening your dashboard...`, 'success');
-        setTimeout(() => {
-          window.location.href = 'dashboard.html';
-        }, 450);
-      } catch (err) {
-        showError(err.message || 'Registration failed.');
-        alertBox.classList.remove('info');
-        alertBox.classList.add('error');
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Create Account';
+        showToast(`Welcome, ${fullName}! Opening your dashboard…`, 'success');
+        window.location.assign(authDestination());
+      } catch (error) {
+        showMessage(error.message || 'Registration failed. Please try again later.');
+      } finally {
+        registrationPending = false;
+        submitBtn.disabled = registrationComplete;
+        if (!registrationComplete) submitBtn.textContent = 'Create Account';
       }
     });
   }

@@ -22,7 +22,7 @@
           Build consistent study habits from day one.
         </h2>
         <p class="text-muted mt-2" style="max-width:420px;">
-          Choose your semester courses during registration so your dashboard, notes, and PingSpace AI start tailored to you.
+          Create your account with your name, email, and password. Email confirmation is required before your first sign-in.
         </p>
       </div>
       <div class="card">
@@ -38,10 +38,10 @@
       <div class="auth-card" style="max-width:520px;">
         <div class="flex items-center justify-between mb-3">
           <a href="../index.html" class="text-sm text-muted">&larr; Back to Home</a>
-          <span class="badge badge-neutral">Session Ready</span>
+          <span class="badge badge-neutral">Email sign-up</span>
         </div>
         <h1 style="font-size:1.55rem;font-weight:800;">Create Student Account</h1>
-        <p class="text-sm text-muted mt-1 mb-4">Set up your EduForge profile and pick the subjects you're studying.</p>
+        <p class="text-sm text-muted mt-1 mb-4">Create a secure EduForge account with email confirmation.</p>
 
         <div id="auth-alert" class="alert-banner error hidden" role="alert"></div>
 
@@ -49,45 +49,28 @@
           <div class="grid-2">
             <div class="form-group">
               <label class="form-label" for="reg-name">Full Name *</label>
-              <input type="text" id="reg-name" class="form-control" placeholder="e.g. Priya Nair" required />
+              <input type="text" id="reg-name" class="form-control" placeholder="Your full name" autocomplete="name" required />
             </div>
             <div class="form-group">
-              <label class="form-label" for="reg-email">Student Email *</label>
-              <input type="email" id="reg-email" class="form-control" placeholder="priya.nair@university.edu" required />
-            </div>
-          </div>
-
-          <div class="grid-2">
-            <div class="form-group">
-              <label class="form-label" for="reg-program">Program / Major</label>
-              <input type="text" id="reg-program" class="form-control" value="B.Tech Computer Science" />
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="reg-semester">Semester</label>
-              <select id="reg-semester" class="form-control">
-                <option value="Semester 1">Semester 1</option>
-                <option value="Semester 3">Semester 3</option>
-                <option value="Semester 5" selected>Semester 5</option>
-                <option value="Semester 7">Semester 7</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="form-group">
-            <div class="flex justify-between items-center">
-              <label class="form-label">Select Your Subjects *</label>
-              <span class="text-xs text-muted" id="reg-subject-count">0 selected</span>
-            </div>
-            <div id="reg-subject-picker" class="subject-picker-grid"></div>
-            <div class="flex gap-2 mt-1">
-              <input type="text" id="reg-custom-subject" class="form-control" style="min-height:36px;padding:0.4rem 0.7rem;font-size:0.82rem;" placeholder="Add custom subject (e.g. CS405 Compiler Design)" />
-              <button type="button" id="reg-add-subject-btn" class="btn btn-secondary btn-sm">Add</button>
+              <label class="form-label" for="reg-email">Email Address *</label>
+              <input type="email" id="reg-email" class="form-control" placeholder="you@example.edu" autocomplete="email" required />
             </div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="reg-password">Password *</label>
-            <input type="password" id="reg-password" class="form-control" placeholder="Minimum 6 characters" required />
+            <div class="password-input-wrap">
+              <input type="password" id="reg-password" class="form-control" placeholder="At least 6 characters" minlength="6" autocomplete="new-password" required />
+              <button type="button" class="password-toggle" data-password-toggle="reg-password" aria-pressed="false">Show</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="reg-confirm-password">Confirm Password *</label>
+            <div class="password-input-wrap">
+              <input type="password" id="reg-confirm-password" class="form-control" placeholder="Re-enter your password" minlength="6" autocomplete="new-password" required />
+              <button type="button" class="password-toggle" data-password-toggle="reg-confirm-password" aria-pressed="false">Show</button>
+            </div>
           </div>
 
           <button type="submit" id="register-submit-btn" class="btn btn-primary" style="width:100%;">
@@ -96,14 +79,13 @@
         </form>
 
         <p class="text-sm text-muted mt-4" style="text-align:center;">
-          Already have an account? <a href="login.html" style="color:var(--ef-cyan);font-weight:600;">Sign in</a>
+          Already have an account? <a href="login.html" data-auth-next style="color:var(--ef-cyan);font-weight:600;">Sign in</a>
         </p>
       </div>
     </main>
   </div>
 
   <script src="../js/config.js"></script>
-  <script src="../js/mockData.js"></script>
   <script src="../js/api.js"></script>
   <script src="../js/components.js"></script>
   <script src="../js/pages/auth.js"></script>
