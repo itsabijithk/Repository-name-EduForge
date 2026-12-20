@@ -1,8 +1,9 @@
+.git
+.venv
+venv
+__pycache__
+*.py[cod]
+.pytest_cache
+tests
 .env
 .env.*
-.venv/
-__pycache__/
-**/__pycache__/
-.pytest_cache/
-tests/
-*.py[cod]

@@ -1,0 +1,16 @@
+{
+  "name": "eduforge-static-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Pinned browser auth client and frontend test tooling for EduForge",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0"
+  },
+  "devDependencies": {
+    "jsdom": "31.0.1"
+  }
+}
